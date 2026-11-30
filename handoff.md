@@ -2,7 +2,7 @@
 
 - **最後更新時間**：2026-11-30
 - **專案目錄**：`d:\tseng\AntigraviryProject\教室無聲廣播-android`
-- **Git 狀態**：分支 `main`，已推送至私有遠端儲存庫 `https://github.com/chiangyih/ClassroomBroadcast-Android`（初始提交 `58e9290`）
+- **Git 狀態**：分支 `main`，已推送至私有遠端儲存庫 `https://github.com/chiangyih/ClassroomBroadcast-Android`（截至 `e8232f5`，涵蓋發送端完整程式碼、單元／回送測試、`README.md`、`docs/` 規劃與完成報告及本交接檔）
 - **對應參考專案**：`ClassroomBroadcast/`（已自 `https://github.com/chiangyih/ClassroomBroadcast` clone 至本機供對照；已透過根目錄 `.gitignore` 的 `/ClassroomBroadcast/` 排除於本 repo 追蹤之外）
 
 ---
@@ -28,10 +28,13 @@
 
 ## 2. 關鍵檔案索引
 
-### 根目錄
+### 根目錄與文件（`docs/`）
 - `.gitignore`：排除 `/ClassroomBroadcast/`、教室個資檔（`*.xlsx`、`classrooms.json`、`*.bak`）與建置／金鑰產物。
 - `.gitattributes`：確保 `gradlew` 為 LF、`gradlew.bat` 為 CRLF。
-- `README.md`：專案簡介與建置測試指令。
+- `README.md`：完整專案說明、功能特色、建置／測試／ADB 安裝步驟、`.xlsx` 與 `classrooms.json` 匯入格式及安全提醒。
+- `docs/implementation_plan.md`：完整技術實作規劃書與系統架構圖。
+- `docs/walkthrough.md`：建置完成報告、16 項自動化測試數據與實機互通測試指引。
+- `handoff.md`：本交接文件。
 
 ### Android 專案（`android/`）
 - **建置設定**：`settings.gradle.kts`、`build.gradle.kts`、`gradle.properties`、`gradle/libs.versions.toml`、`app/build.gradle.kts`、`app/src/main/AndroidManifest.xml`
