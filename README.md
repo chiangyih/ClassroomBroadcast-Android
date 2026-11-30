@@ -43,6 +43,9 @@
 │   │   ├── data/                           # .xlsx / JSON 解析、原子儲存、驗證與圖片壓縮
 │   │   └── ui/                             # SenderViewModel、Material 3 主題與三個主要頁面
 │   └── app/src/test/                       # 單元測試與本機回送 UDP/TCP 整合測試
+├── docs/
+│   ├── implementation_plan.md              # 實作規劃書
+│   └── walkthrough.md                      # 建置完成報告與測試驗證紀錄
 ├── handoff.md                              # 開發交接與踩坑紀錄
 └── README.md
 ```
