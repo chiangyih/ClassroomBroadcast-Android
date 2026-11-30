@@ -1,0 +1,19 @@
+# External Windows reference repository (cloned locally, managed separately)
+/ClassroomBroadcast/
+
+# Local classroom data & backups (never commit real classroom IPs)
+*.xlsx
+classrooms.json
+*.bak
+
+# Android / Gradle / IDE artifacts
+.gradle/
+**/build/
+local.properties
+.idea/
+*.iml
+.DS_Store
+Thumbs.db
+captures/
+*.jks
+*.keystore
