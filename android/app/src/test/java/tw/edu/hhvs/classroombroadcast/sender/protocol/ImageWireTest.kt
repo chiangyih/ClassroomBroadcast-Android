@@ -2,6 +2,7 @@ package tw.edu.hhvs.classroombroadcast.sender.protocol
 
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertThrows
 import org.junit.Test
 import java.io.ByteArrayInputStream
@@ -64,5 +65,23 @@ class ImageWireTest {
         assertThrows(InvalidProtocolDataException::class.java) {
             ImageWire.writeMessage(ByteArrayOutputStream(), packet, oversized)
         }
+    }
+
+    @Test
+    fun imageMessageImplementsStructuralEqualityAndHashCode() {
+        val packet = BroadcastPacket("20261130-150000-1234abcd", "msg", 15, 1764500000L)
+        val otherPacket = BroadcastPacket("20261130-150000-99999999", "msg", 15, 1764500000L)
+
+        val a = ImageMessage(packet, byteArrayOf(1, 2, 3, 4))
+        val b = ImageMessage(packet, byteArrayOf(1, 2, 3, 4))
+        val diffBytes = ImageMessage(packet, byteArrayOf(1, 2, 3, 5))
+        val diffPacket = ImageMessage(otherPacket, byteArrayOf(1, 2, 3, 4))
+
+        assertEquals(a, a)
+        assertEquals(a, b)
+        assertEquals(a.hashCode(), b.hashCode())
+        assertNotEquals(a, diffBytes)
+        assertNotEquals(a, diffPacket)
+        assertNotEquals(a, "not-an-image-message")
     }
 }

@@ -1,107 +1,70 @@
 # 交接紀錄（Handoff）— 教室無聲廣播 Android 發送端
 
-- **最後更新時間**：2026-11-30
-- **專案目錄**：`d:\tseng\AntigraviryProject\教室無聲廣播-android`
-- **Git 狀態**：分支 `main`，已推送至私有遠端儲存庫 `https://github.com/chiangyih/ClassroomBroadcast-Android`（截至 `e8232f5`，涵蓋發送端完整程式碼、單元／回送測試、`README.md`、`docs/` 規劃與完成報告及本交接檔）
-- **對應參考專案**：`ClassroomBroadcast/`（已自 `https://github.com/chiangyih/ClassroomBroadcast` clone 至本機供對照；已透過根目錄 `.gitignore` 的 `/ClassroomBroadcast/` 排除於本 repo 追蹤之外）
+- **最後更新時間**：2026-12-02
+- **目前工作區路徑**：`c:\Users\tseng\Documents\Antigravity_project\ClassroomBroadcast-Android`
+- **Git 狀態**：分支 `main`（對應遠端 `https://github.com/chiangyih/ClassroomBroadcast-Android`），已完成第一階段強化開發、24/24 自動化測試、Lint 及 Debug/Release APK/AAB 建置驗證
 
 ---
 
 ## 1. 目前完成狀態
 
-已完成 **Android 發送端 App（`BroadcastSender`）第一版實作、自動化測試與 Debug APK 建置**，與既有 Windows 發送端 1.6.1 / 接收端 1.4.1 通訊協定完全相容。
+在初版發送端基礎之上，已完成 **第一階段環境配置、核心穩定性與安全性修復、UI/UX 深色模式與 Adaptive Icon 優化、Release R8 封裝設定與維護文件更新**：
 
-### 已確認的需求與架構決策
-1. **專案結構**：精簡單一模組 Android Gradle 專案，位於 `android/`（模組 `:app`），套件名稱 `tw.edu.hhvs.classroombroadcast.sender`。
-2. **功能範圍（對齊 Windows 1.6.1）**：
-   - 純文字廣播：UDP 55000 對稱式單播、原 Socket 收取 ACK、僅重試未確認目標、提早結束與取消等待。
-   - 附圖廣播：TCP 55000（`CBI1`/`CBA1`）、相簿選圖、相機拍照、支援從其他 App 分享圖片／文字（`ACTION_SEND`）、依 EXIF 自動轉正與縮圖壓縮至 ≤ 512 KiB / ≤ 1600×1600 px、雙指縮放預覽。
-   - 臨時指定電腦（IPv4 單播、Port 55000，開始發送後自動清除並取消勾選）。
-   - 進階設定（重送次數上限 `0–20` 預設 `3`、逾時等待 `100–60000 ms` 預設 `1500`、舊版接收端停留秒數 `3–3600` 預設 `15`，持久化於 `SharedPreferences`）。
-3. **教室清單管理（行動端彈性）**：
-   - 支援匯入 Windows 版 `.xlsx` 與 `classrooms.json`（保留額外欄位、支援 UTF-8 BOM、匯入取代前自動建立 `.bak` 備份、損壞設定檔不覆蓋）。
-   - 支援在 App 內編輯教室名稱（草稿保護＋還原／儲存）、手動新增與刪除教室。
-   - **隱私規範**：主畫面、搜尋彈窗與教室管理列表均隱藏 IP 位址（比照 Windows 1.4.1）。
-4. **版面與系統版本**：手機直向優先，同時自適應平板寬螢幕（`≥ 600dp` 切換 `NavigationRail`、`≥ 840dp` 廣播頁切換左右雙欄）；`minSdk = 26`（Android 8.0+）、`targetSdk = 36`、`compileSdk = 36.1`。
+### Workstream A — 本機環境與 Android CLI（已全數就緒）
+1. **已安裝 Android CLI**：安裝 `android.exe`（版本 `1.1.16919734`）至 `C:\Users\tseng\AppData\AndroidCLI`，並驗證 `--version` 與 `--sdk="C:\Program Files (x86)\Android\android-sdk" info`。
+2. **已建立 `android/local.properties`**：內容設為 `sdk.dir=C\:\\Program Files (x86)\\Android\\android-sdk`，經 `git check-ignore` 確認受 `.gitignore` 排除。
+3. **SDK 36.1 已補齊**：已完成安裝 `platforms/android-36.1` 與 `build-tools/36.1.0` 至 `C:\Program Files (x86)\Android\android-sdk`，全套 Gradle 測試、Lint 與 Release APK/AAB 建置皆已驗證通過。
 
----
+### Workstream B — 核心穩定性、安全性與 Release 封裝修復（已完成實作與測試撰寫）
+1. **`MainActivity.kt`**：透過 `onSaveInstanceState` / `onCreate` 保存還原 `pendingCameraUri`；以 `lifecycleScope` 在 IO 清理過期 `cacheDir/camera/capture_*.jpg`（並於取消拍照時刪除失敗檔）；在收到有效 `ACTION_SEND` 時呼叫 `viewModel.requestNavigateToBroadcast()`。
+2. **`SenderViewModel.kt`**：移除手動 `preview.recycle()`；於 `prepareImportFromUri` 實施 `readImportBytesBounded` 10 MB 串流讀取上限防護；加入 `repositoryMutex`（`Mutex`）序列化讀取、儲存名稱、新增、刪除與匯入取代操作；新增 `SenderUiState.navigateToBroadcastTick` 與 `requestNavigateToBroadcast()`。
+3. **`ImageAttachmentProcessor.kt`**：僅於 `ORIENTATION_NORMAL` / `ORIENTATION_UNDEFINED` 且合規時走零重編碼快速路徑；凡帶旋轉或翻轉 EXIF 標籤者一律走解碼轉正再編碼路徑。
+4. **`AndroidManifest.xml` 與備份規則**：設定 `android:allowBackup="false"`，新增並掛載 `res/xml/data_extraction_rules.xml` 與 `res/xml/backup_rules.xml`，明確排除 `files` 目錄與 `classrooms.json`（含 `.bak`）。
+5. **`TargetValidator.kt` 與 `JsonClassroomParser.kt`**：`isValidRoomId` 禁止保留 ID `"__temporary__"`；`JsonClassroomParser.parseBytes` 對 `RoomId` 與 `RoomName` 執行 `.trim()`；`booleanField` 強制 `!primitive.isString` 拒收字串型布林。
+6. **`ClassroomRepository.kt`**：實作 `MAX_BACKUP_FILES = 10`，建立 `.bak` 後自動清理更舊的備份。
+7. **`ImageWire.kt`**：為 `ImageMessage` 覆寫 `equals` 與 `hashCode`。
+8. **`TcpImageBroadcastService.kt`**：移除每次嘗試新建裸 `Thread`，改用 `coroutineScope` + `async(ioDispatcher)` 結構化併發執行，並於取消時即時關閉 Socket。
+9. **`android/app/build.gradle.kts`、`proguard-rules.pro` 與 `.gitignore`**：Release 啟用 `isMinifyEnabled = true` 與 `isShrinkResources = true`；加入可選用 `keystore.properties` 或環境變數簽章載入（無金鑰時維持未簽章建置）；強化 R8 規則；根目錄 `.gitignore` 加入 `keystore.properties`。
+10. **單元／整合測試**：擴充 `TargetValidatorTest`、`JsonClassroomParserAndRepositoryTest`、`ImageWireTest`、`TcpImageBroadcastServiceTest`（補逾時與取消閉合測試），並新增 `SenderViewModelImportLimitTest`。
 
-## 2. 關鍵檔案索引
-
-### 根目錄與文件（`docs/`）
-- `.gitignore`：排除 `/ClassroomBroadcast/`、教室個資檔（`*.xlsx`、`classrooms.json`、`*.bak`）與建置／金鑰產物。
-- `.gitattributes`：確保 `gradlew` 為 LF、`gradlew.bat` 為 CRLF。
-- `README.md`：完整專案說明、功能特色、建置／測試／ADB 安裝步驟、`.xlsx` 與 `classrooms.json` 匯入格式及安全提醒。
-- `docs/implementation_plan.md`：完整技術實作規劃書與系統架構圖。
-- `docs/walkthrough.md`：建置完成報告、16 項自動化測試數據與實機互通測試指引。
-- `handoff.md`：本交接文件。
-
-### Android 專案（`android/`）
-- **建置設定**：`settings.gradle.kts`、`build.gradle.kts`、`gradle.properties`、`gradle/libs.versions.toml`、`app/build.gradle.kts`、`app/src/main/AndroidManifest.xml`
-- **協定層（`protocol/`）**：
-  - `Packets.kt`：`BroadcastPacket` / `AckPacket`（精準 PascalCase JSON 序列化）、`AckDetails`（`QUEUED` / `QUEUE_FULL`）、`PacketCodec`（1,400 bytes 上限、500 字上限、`yyyyMMdd-HHmmss-{8hex}` MessageId）。
-  - `ImageWire.kt`：TCP 55000 `CBI1`（12-byte Big-Endian 標頭）與 `CBA1`（8-byte Big-Endian 標頭）編解碼。
-- **網路傳輸層（`network/`）**：
-  - `UdpBroadcastService.kt`：單一 `DatagramSocket(0)` 對稱收發迴圈與重試控制。
-  - `TcpImageBroadcastService.kt`：最多 6 併發 TCP worker、失敗重試排至首次嘗試目標後方（對齊 Windows 1.6.1 順序）。
-- **資料與媒體層（`model/` & `data/`）**：
-  - `ClassroomTarget.kt`：教室模型、10 種 `DeliveryStatus`、執行期狀態與 `BroadcastSettings`。
-  - `TargetValidator.kt`：嚴格 IPv4 單播位址驗證（禁前導零、`0/8`、`224/4+`）、臨時目標衝突與附圖同 IP 檢查。
-  - `XlsxClassroomParser.kt`：零外部套件 `.xlsx` 解析（`ZipInputStream` + 安全 XML 解析、防護 DTD/XXE、拒收公式 `<f>`、最多 1,000 筆）。
-  - `JsonClassroomParser.kt`：相容 Windows `classrooms.json` 讀寫與未知欄位保留。
-  - `ClassroomRepository.kt`：`filesDir/classrooms.json` 原子寫入與 `.bak` 備份。
-  - `SenderPreferences.kt`：`SharedPreferences` 儲存進階設定。
-  - `ImageAttachmentProcessor.kt`：相簿／拍照／分享圖片讀取、EXIF 轉向修正與階梯壓縮至 ≤ 512 KiB。
-- **介面層（`ui/` & `MainActivity.kt`）**：
-  - `MainActivity.kt`：註冊 `PickVisualMedia`、`TakePicture`（`FileProvider`）、`OpenDocument` 及處理 `ACTION_SEND` Intent。
-  - `SenderViewModel.kt`：管理 `SenderUiState`、`viewModelScope` 發送協程與 Wi-Fi／區網連線偵測。
-  - `SenderApp.kt`、`ui/theme/Theme.kt`、`ui/screens/BroadcastScreen.kt`、`ClassroomsScreen.kt`、`AboutScreen.kt`。
+### Workstream C — UI/UX 優化與 Adaptive Icon（已完成實作與預覽設計）
+1. **`SenderApp.kt`**：移除未使用 `import android.net.Uri`；以 `handledShareNavTick` 串接 `uiState.navigateToBroadcastTick` 自動切換至 `SenderTab.Broadcast`；調整無障礙朗讀與頂部列顏色。
+2. **Adaptive Icon**：新增 `res/mipmap-anydpi-v26/ic_launcher.xml`、`ic_launcher_round.xml` 及 `res/drawable/ic_launcher_background.xml`、`ic_launcher_foreground.xml`、`ic_launcher_monochrome.xml`（完整保留 `mipmap-xxxhdpi` PNG 備援）。
+3. **深色模式與無障礙**：於 `Theme.kt` 導入 `BroadcastPalette` 與 `LocalBroadcastPalette` `CompositionLocal`，全面校準淺／深色高對比狀態色票、警告條與發送／儲存按鈕；優化 `BroadcastScreen.kt`、`ClassroomsScreen.kt`（改為 `LazyVerticalGrid` 平板自適應雙欄網格）、`AboutScreen.kt` 的觸控面積與 TalkBack 語意；全清單與預覽持續隱藏教室 IP。
+4. **`@Preview` 覆蓋**：於 `BroadcastScreen.kt`、`ClassroomsScreen.kt`、`AboutScreen.kt` 補齊手機直向（淺／深色）與平板寬螢幕 `@Preview`（共 9 組，僅使用靜態假資料且無 `Bitmap`）。
 
 ---
 
-## 3. 本機建置環境與踩坑紀錄（重要）
+## 2. 本機工具鏈與驗證現況
 
 - **本機工具鏈**：
-  - JDK：Android Studio 2026.2.2 內建 JBR OpenJDK 25（`C:\Program Files\Android\Android Studio\jbr`）
-  - Android SDK：`C:\Users\tseng\AppData\Local\Android\Sdk`（已安裝平台為 `android-36.1`，Build Tools `36.1.0`）
-  - Gradle / AGP / Kotlin：Gradle `9.4.1`、AGP `9.2.1`（內建 Kotlin，勿額外套用 `org.jetbrains.kotlin.android`）、Kotlin `2.2.10`、Compose BOM `2026.02.01`
-- **中文路徑兩個關鍵設定**（已寫入 `android/gradle.properties`）：
-  1. `android.overridePathCheck=true`：略過 AGP 對非 ASCII 路徑（`教室無聲廣播-android`）的阻擋檢查。
-  2. `org.gradle.jvmargs=-Xmx2048m -Dfile.encoding=COMPAT`：修正 JDK 25 在繁體中文 Windows 上，Gradle daemon 寫出 UTF-8 `@argfile` 而 `java.exe` 測試 worker 以系統編碼（MS950）讀取導致 `ClassNotFoundException` 的問題。
-- **Git `.gitignore` 注意事項**：Windows NTFS 大小寫不敏感，排除 Windows 參考目錄必須寫成錨定路徑 `/ClassroomBroadcast/`，不可寫成 `ClassroomBroadcast/`，否則會誤擋 Kotlin package 目錄 `.../classroombroadcast/...`。
-
-### 建置與測試指令
-```powershell
-$env:JAVA_HOME = "C:\Program Files\Android\Android Studio\jbr"
-$env:ANDROID_HOME = "$env:LOCALAPPDATA\Android\Sdk"
-cd android
-.\gradlew.bat testDebugUnitTest assembleDebug
-```
-
----
-
-## 4. 已完成驗證與建置產物
-
-- **自動化測試**：`.\gradlew.bat testDebugUnitTest` **16 / 16 全部通過**（0 失敗、0 錯誤）：
-  - `PacketCodecTest`（4）、`ImageWireTest`（2）、`TargetValidatorTest`（3）、`XlsxClassroomParserTest`（2）、`JsonClassroomParserAndRepositoryTest`（2）、`UdpBroadcastServiceTest`（2，本機回送對稱 UDP Socket）、`TcpImageBroadcastServiceTest`（1，本機回送 TCP `CBI1`/`CBA1`）。
-- **APK 產物**：`android/app/build/outputs/apk/debug/app-debug.apk`（18.3 MB，Kotlin 編譯零錯誤、零警告）。
+  - JDK：OpenJDK `21.0.8`（`C:\Program Files\Android\openjdk\jdk-21.0.8`）
+  - Android SDK：`C:\Program Files (x86)\Android\android-sdk`（`local.properties` 已設定）
+  - Android CLI：`1.1.16919734`（`C:\Users\tseng\AppData\AndroidCLI\android.exe`）
+  - 可用本機 AVD：`pixel_7_-_api_36_0`、`pixel_9_pro_fold_-_api_36_1`
+  - Gradle / AGP / Kotlin：Gradle `9.4.1`、AGP `9.2.1`（內建 Kotlin，勿套用 `org.jetbrains.kotlin.android`）、Kotlin `2.2.10`、Compose BOM `2026.02.01`
+- **中文路徑／編碼設定**（已於 `android/gradle.properties`）：`android.overridePathCheck=true` 與 `org.gradle.jvmargs=-Xmx2048m -Dfile.encoding=COMPAT`。
+- **最新檢查結果（已全數通過）**：
+  - XML 語法檢查：新增之 `AndroidManifest.xml`、`data_extraction_rules.xml`、`backup_rules.xml` 與 5 份 Adaptive Icon XML 均已通過 `[xml]` 剖析檢查。
+  - `android --sdk="C:\Program Files (x86)\Android\android-sdk" describe --project_dir=android`：成功解析 `:app` 專案與 `debug`／`release` 變體產物路徑。
+  - `.\gradlew.bat testDebugUnitTest --no-daemon`：**24 / 24 測試全數通過**（0 失敗、0 錯誤、0 略過）：`JsonClassroomParserAndRepositoryTest`（5）、`TargetValidatorTest`（4）、`XlsxClassroomParserTest`（2）、`TcpImageBroadcastServiceTest`（3，含 `CompletableDeferred` 非阻塞取消即時關 Socket 測試）、`UdpBroadcastServiceTest`（2）、`ImageWireTest`（3）、`PacketCodecTest`（4）、`SenderViewModelImportLimitTest`（1）。
+  - `.\gradlew.bat lintDebug` 與 `lintVitalRelease`：0 Error（`lint-results-debug.html` 回報 20 項非阻塞 Warning）。
+  - `.\gradlew.bat assembleDebug assembleRelease bundleRelease` 建置產物：
+    - Debug APK：`android/app/build/outputs/apk/debug/app-debug.apk`（18.36 MB / 19,253,254 bytes）
+    - Release APK（R8 混淆＋資源縮減，尚未設定金鑰）：`android/app/build/outputs/apk/release/app-release-unsigned.apk`（1.57 MB / 1,647,463 bytes）
+    - Release AAB（Google Play 上架用封裝）：`android/app/build/outputs/bundle/release/app-release.aab`（3.72 MB / 3,899,771 bytes）
 
 ---
 
-## 5. 待辦與建議後續步驟
+## 3. 待辦與後續步驟（接手必讀）
 
-1. **實機／模擬器與 Windows `BroadcastReceiver.exe` 實測互通**（尚未執行，本機目前無連接裝置與 AVD）：
-   - 安裝 Debug APK 至 Android 實機：
-     ```powershell
-     & "$env:LOCALAPPDATA\Android\Sdk\platform-tools\adb.exe" install -r android\app\build\outputs\apk\debug\app-debug.apk
-     ```
-   - 在同區網／校內跨 VLAN 環境實測：
-     - 純文字 UDP 55000 廣播與對稱 ACK 狀態（`已確認：成功顯示`、`已排隊，尚未顯示`、`佇列已滿，未接受`、`未確認 (逾時)`）。
-     - 附圖 TCP 55000 廣播（測試相簿高畫素直拍照片 EXIF 轉正與自動壓縮至 ≤ 512 KiB、拍照附圖、從相簿或通訊軟體直接「分享」圖片至此 App）。
-     - 實際 `.xlsx`（如 Windows 端 36 間教室檔案）與 `classrooms.json` 匯入、編輯名稱、新增／刪除教室後重啟 App 持久化驗證。
-2. **Release 封裝與發佈準備（視需要）**：
-   - 設定 Release signingConfig，驗證 `isMinifyEnabled = true` 搭配 `proguard-rules.pro` 下的序列化與執行無誤。
+詳細操作教學請參閱 [docs/phase1_release_and_maintenance.md](docs/phase1_release_and_maintenance.md)：
+
+1. **Google Play Store 上架準備（若要公開／內部測試發佈）**：
+   - 依 [docs/phase1_release_and_maintenance.md](docs/phase1_release_and_maintenance.md) 建立正式 Upload Key，設定 `android/keystore.properties`（或 CI 環境變數）後執行 `.\gradlew.bat bundleRelease` 產出已簽章 AAB，並於 Google Play Console 啟用 Play App Signing。
+   - 確認 Play Console 資料安全性（Data Safety）表單、`INTERNET` / `ACCESS_NETWORK_STATE` 權限與明文區域網路廣播用途說明，並於每次上架前遞增 `versionCode` 與 `versionName`。
+2. **模擬器／實機與 Windows `BroadcastReceiver.exe` 實測互通**：
+   - 可先於 `pixel_7_-_api_36_0`（手機）與 `pixel_9_pro_fold_-_api_36_1`（平板雙欄）驗證 UI 與 Adaptive Icon。
+   - 連上校內 Wi-Fi／區網後與 Windows `BroadcastReceiver.exe` 實測 UDP/TCP 互通、EXIF 轉正、`ACTION_SEND` 分享切頁與 `.xlsx`/`classrooms.json` 匯入。
 3. **資料安全提醒**：
-   - 遠端儲存庫為私有（`https://github.com/chiangyih/ClassroomBroadcast-Android`），後續開發仍切勿將真實教室 `.xlsx` / `classrooms.json` 或簽章金鑰（`*.keystore` / `*.jks`）納入版本控制。
-4. **後續階段（視需要）**：
-   - 若未來要開發 Android 接收端，可直接參考 `android/.../protocol/`（`Packets.kt`、`ImageWire.kt`）與 `ClassroomBroadcast/BroadcastReceiver/`。
+   - 切勿將真實教室 `.xlsx`、`classrooms.json`、`*.bak`、`local.properties` 或簽章金鑰（`keystore.properties`、`*.keystore`、`*.jks`）納入版本控制。

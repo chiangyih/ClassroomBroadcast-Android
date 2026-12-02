@@ -16,6 +16,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import tw.edu.hhvs.classroombroadcast.sender.data.ClassroomImportException
 import tw.edu.hhvs.classroombroadcast.sender.data.ClassroomLoadResult
@@ -38,7 +40,9 @@ import tw.edu.hhvs.classroombroadcast.sender.network.UdpBroadcastService
 import tw.edu.hhvs.classroombroadcast.sender.protocol.BroadcastPacket
 import tw.edu.hhvs.classroombroadcast.sender.protocol.PacketCodec
 import java.io.ByteArrayInputStream
+import java.io.ByteArrayOutputStream
 import java.io.IOException
+import java.io.InputStream
 import java.time.Instant
 
 data class AlertDialogState(
@@ -72,6 +76,7 @@ data class SenderUiState(
     val isLanConnected: Boolean = true,
     val alertDialog: AlertDialogState? = null,
     val snackbarMessage: String? = null,
+    val navigateToBroadcastTick: Int = 0,
 ) {
     val selectedRoomCount: Int
         get() = rooms.count { it.isSelected }
@@ -137,6 +142,7 @@ class SenderViewModel(application: Application) : AndroidViewModel(application) 
     val uiState: StateFlow<SenderUiState> = _uiState.asStateFlow()
 
     private var sendJob: Job? = null
+    private val repositoryMutex = Mutex()
 
     init {
         loadInitialRooms()
@@ -144,13 +150,15 @@ class SenderViewModel(application: Application) : AndroidViewModel(application) 
 
     private fun loadInitialRooms() {
         viewModelScope.launch {
-            val result = withContext(Dispatchers.IO) { repository.load() }
-            when (result) {
-                ClassroomLoadResult.Empty -> replaceRoomsState(emptyList())
-                is ClassroomLoadResult.Loaded -> replaceRoomsState(result.rooms)
-                is ClassroomLoadResult.Corrupted -> {
-                    replaceRoomsState(emptyList())
-                    showAlert("設定檔錯誤", result.message)
+            repositoryMutex.withLock {
+                val result = withContext(Dispatchers.IO) { repository.load() }
+                when (result) {
+                    ClassroomLoadResult.Empty -> replaceRoomsState(emptyList())
+                    is ClassroomLoadResult.Loaded -> replaceRoomsState(result.rooms)
+                    is ClassroomLoadResult.Corrupted -> {
+                        replaceRoomsState(emptyList())
+                        showAlert("設定檔錯誤", result.message)
+                    }
                 }
             }
         }
@@ -224,6 +232,10 @@ class SenderViewModel(application: Application) : AndroidViewModel(application) 
         showSnackbar("已帶入分享的文字內容")
     }
 
+    fun requestNavigateToBroadcast() {
+        _uiState.update { it.copy(navigateToBroadcastTick = it.navigateToBroadcastTick + 1) }
+    }
+
     fun attachImageFromUri(uri: Uri) {
         if (_uiState.value.isSending || _uiState.value.attachmentBusy) return
         _uiState.update { it.copy(attachmentBusy = true, attachmentError = null) }
@@ -233,7 +245,6 @@ class SenderViewModel(application: Application) : AndroidViewModel(application) 
                     ImageAttachmentProcessor.fromUri(getApplication(), uri)
                 }
                 _uiState.update { state ->
-                    state.attachment?.preview?.recycle()
                     state.copy(
                         attachment = prepared,
                         attachmentBusy = false,
@@ -266,7 +277,6 @@ class SenderViewModel(application: Application) : AndroidViewModel(application) 
     fun removeAttachment() {
         if (_uiState.value.isSending) return
         _uiState.update { state ->
-            state.attachment?.preview?.recycle()
             state.copy(attachment = null, attachmentError = null)
         }
     }
@@ -485,44 +495,49 @@ class SenderViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     fun saveNameDrafts() {
-        val state = _uiState.value
-        if (state.isSending || state.rooms.isEmpty()) return
-
-        val invalid = state.rooms.firstOrNull { room ->
-            val candidate = state.nameDrafts[room.target.roomId] ?: room.target.roomName
-            !TargetValidator.isValidRoomName(candidate)
-        }
-        if (invalid != null) {
-            showAlert(
-                "無法儲存",
-                "教室 ${invalid.target.roomId} 的名稱無效。名稱不可空白、超過 100 個字元或包含換行等控制字元。",
-            )
-            return
-        }
-
-        val updatedTargets = state.rooms.map { item ->
-            val nextName = (state.nameDrafts[item.target.roomId] ?: item.target.roomName).trim()
-            item.target.copy(roomName = nextName)
-        }
+        val snapshot = _uiState.value
+        if (snapshot.isSending || snapshot.rooms.isEmpty()) return
 
         viewModelScope.launch {
-            try {
-                withContext(Dispatchers.IO) { repository.saveRooms(updatedTargets) }
-                _uiState.update { current ->
-                    val nameMap = updatedTargets.associate { it.roomId to it.roomName }
-                    current.copy(
-                        rooms = current.rooms.map { item ->
-                            val newName = nameMap[item.target.roomId] ?: item.target.roomName
-                            item.copy(target = item.target.copy(roomName = newName))
-                        },
-                        nameDrafts = nameMap,
-                        namesStatusMessage = "名稱已儲存",
-                    )
+            repositoryMutex.withLock {
+                val current = _uiState.value
+                if (current.isSending || current.rooms.isEmpty()) return@withLock
+
+                val invalid = current.rooms.firstOrNull { room ->
+                    val candidate = current.nameDrafts[room.target.roomId] ?: room.target.roomName
+                    !TargetValidator.isValidRoomName(candidate)
                 }
-                showSnackbar("教室名稱已儲存")
-            } catch (e: IOException) {
-                _uiState.update { it.copy(namesStatusMessage = "儲存失敗，未儲存的變更仍保留") }
-                showAlert("儲存失敗", "無法儲存教室名稱：${e.message}")
+                if (invalid != null) {
+                    showAlert(
+                        "無法儲存",
+                        "教室 ${invalid.target.roomId} 的名稱無效。名稱不可空白、超過 100 個字元或包含換行等控制字元。",
+                    )
+                    return@withLock
+                }
+
+                val updatedTargets = current.rooms.map { item ->
+                    val nextName = (current.nameDrafts[item.target.roomId] ?: item.target.roomName).trim()
+                    item.target.copy(roomName = nextName)
+                }
+
+                try {
+                    withContext(Dispatchers.IO) { repository.saveRooms(updatedTargets) }
+                    _uiState.update { latest ->
+                        val nameMap = updatedTargets.associate { it.roomId to it.roomName }
+                        latest.copy(
+                            rooms = latest.rooms.map { item ->
+                                val newName = nameMap[item.target.roomId] ?: item.target.roomName
+                                item.copy(target = item.target.copy(roomName = newName))
+                            },
+                            nameDrafts = nameMap,
+                            namesStatusMessage = "名稱已儲存",
+                        )
+                    }
+                    showSnackbar("教室名稱已儲存")
+                } catch (e: IOException) {
+                    _uiState.update { it.copy(namesStatusMessage = "儲存失敗，未儲存的變更仍保留") }
+                    showAlert("儲存失敗", "無法儲存教室名稱：${e.message}")
+                }
             }
         }
     }
@@ -538,56 +553,85 @@ class SenderViewModel(application: Application) : AndroidViewModel(application) 
         if (state.isSending) return "發送中無法新增教室。"
         if (state.rooms.size >= 1000) return "最多可儲存 1,000 間教室。"
 
-        val existing = state.rooms.map { it.target }
-        val created = TargetValidator.validateNewClassroom(
+        TargetValidator.validateNewClassroom(
             roomId = roomId,
             roomName = roomName,
             ipText = ipText,
             portText = portText,
             defaultSelected = defaultSelected,
-            existingRooms = existing,
+            existingRooms = state.rooms.map { it.target },
         ).getOrElse { return it.message ?: "資料格式不正確。" }
 
-        val updatedTargets = existing + created
         viewModelScope.launch {
-            try {
-                withContext(Dispatchers.IO) { repository.saveRooms(updatedTargets) }
-                _uiState.update { current ->
-                    current.copy(
-                        rooms = current.rooms + TargetRuntimeState(target = created, isSelected = created.defaultSelected),
-                        nameDrafts = current.nameDrafts + (created.roomId to created.roomName),
-                    )
+            repositoryMutex.withLock {
+                val current = _uiState.value
+                if (current.isSending) {
+                    showAlert("新增失敗", "發送中無法新增教室。")
+                    return@withLock
                 }
-                showSnackbar("已新增教室「${created.roomName}」")
-            } catch (e: IOException) {
-                showAlert("新增失敗", "無法寫入設定檔：${e.message}")
+                if (current.rooms.size >= 1000) {
+                    showAlert("新增失敗", "最多可儲存 1,000 間教室。")
+                    return@withLock
+                }
+                val existing = current.rooms.map { it.target }
+                val created = TargetValidator.validateNewClassroom(
+                    roomId = roomId,
+                    roomName = roomName,
+                    ipText = ipText,
+                    portText = portText,
+                    defaultSelected = defaultSelected,
+                    existingRooms = existing,
+                ).getOrElse { err ->
+                    showAlert("新增失敗", err.message ?: "資料格式不正確。")
+                    return@withLock
+                }
+
+                val updatedTargets = existing + created
+                try {
+                    withContext(Dispatchers.IO) { repository.saveRooms(updatedTargets) }
+                    _uiState.update { latest ->
+                        latest.copy(
+                            rooms = latest.rooms + TargetRuntimeState(target = created, isSelected = created.defaultSelected),
+                            nameDrafts = latest.nameDrafts + (created.roomId to created.roomName),
+                        )
+                    }
+                    showSnackbar("已新增教室「${created.roomName}」")
+                } catch (e: IOException) {
+                    showAlert("新增失敗", "無法寫入設定檔：${e.message}")
+                }
             }
         }
         return null
     }
 
     fun deleteClassroom(roomId: String) {
-        val state = _uiState.value
-        if (state.isSending) return
-        val remaining = state.rooms.filterNot { it.target.roomId == roomId }
-        val remainingTargets = remaining.map { it.target }
+        if (_uiState.value.isSending) return
 
         viewModelScope.launch {
-            try {
-                withContext(Dispatchers.IO) { repository.saveRooms(remainingTargets) }
-                _uiState.update { current ->
-                    val nextDrafts = current.nameDrafts - roomId
-                    val dirty = remaining.any { nextDrafts[it.target.roomId] != it.target.roomName }
-                    current.copy(
-                        rooms = remaining,
-                        lastRoundKeys = current.lastRoundKeys - roomId,
-                        nameDrafts = nextDrafts,
-                        namesStatusMessage = if (dirty) "有尚未儲存的變更" else "沒有未儲存的變更",
-                    )
+            repositoryMutex.withLock {
+                val current = _uiState.value
+                if (current.isSending) return@withLock
+                val remaining = current.rooms.filterNot { it.target.roomId == roomId }
+                if (remaining.size == current.rooms.size) return@withLock
+                val remainingTargets = remaining.map { it.target }
+
+                try {
+                    withContext(Dispatchers.IO) { repository.saveRooms(remainingTargets) }
+                    _uiState.update { latest ->
+                        val updatedRooms = latest.rooms.filterNot { it.target.roomId == roomId }
+                        val nextDrafts = latest.nameDrafts - roomId
+                        val dirty = updatedRooms.any { nextDrafts[it.target.roomId] != it.target.roomName }
+                        latest.copy(
+                            rooms = updatedRooms,
+                            lastRoundKeys = latest.lastRoundKeys - roomId,
+                            nameDrafts = nextDrafts,
+                            namesStatusMessage = if (dirty) "有尚未儲存的變更" else "沒有未儲存的變更",
+                        )
+                    }
+                    showSnackbar("已刪除教室 $roomId")
+                } catch (e: IOException) {
+                    showAlert("刪除失敗", "無法更新設定檔：${e.message}")
                 }
-                showSnackbar("已刪除教室 $roomId")
-            } catch (e: IOException) {
-                showAlert("刪除失敗", "無法更新設定檔：${e.message}")
             }
         }
     }
@@ -599,16 +643,14 @@ class SenderViewModel(application: Application) : AndroidViewModel(application) 
                 val context = getApplication<Application>()
                 val fileName = resolveFileName(context, uri)
                 val parsed = withContext(Dispatchers.IO) {
-                    val bytes = context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
+                    val bytes = context.contentResolver.openInputStream(uri)?.use { readImportBytesBounded(it) }
                         ?: throw ClassroomImportException("無法讀取所選檔案。")
                     val isZip = bytes.size >= 2 && bytes[0] == 'P'.code.toByte() && bytes[1] == 'K'.code.toByte()
                     when {
                         isZip || fileName.endsWith(".xlsx", ignoreCase = true) -> {
                             "Excel (.xlsx)" to XlsxClassroomParser.parse(ByteArrayInputStream(bytes))
                         }
-                        fileName.endsWith(".json", ignoreCase = true) ||
-                            bytes.dropWhile { it == 0xEF.toByte() || it == 0xBB.toByte() || it == 0xBF.toByte() || it.toInt().toChar().isWhitespace() }
-                                .firstOrNull() == '['.code.toByte() -> {
+                        fileName.endsWith(".json", ignoreCase = true) || startsWithJsonArray(bytes) -> {
                             "JSON (classrooms.json)" to JsonClassroomParser.parseBytes(bytes)
                         }
                         else -> throw ClassroomImportException("不支援的檔案格式，請選擇 .xlsx 或 Windows 版 classrooms.json。")
@@ -637,12 +679,18 @@ class SenderViewModel(application: Application) : AndroidViewModel(application) 
         val pending = _uiState.value.pendingImport ?: return
         _uiState.update { it.copy(pendingImport = null) }
         viewModelScope.launch {
-            try {
-                withContext(Dispatchers.IO) { repository.saveImported(pending.rooms) }
-                replaceRoomsState(pending.rooms, statusMessage = "沒有未儲存的變更")
-                showSnackbar("已匯入 ${pending.rooms.size} 筆教室資料")
-            } catch (e: IOException) {
-                showAlert("匯入失敗", "無法寫入教室清單：${e.message}")
+            repositoryMutex.withLock {
+                if (_uiState.value.isSending) {
+                    showAlert("匯入失敗", "發送中無法匯入教室清單。")
+                    return@withLock
+                }
+                try {
+                    withContext(Dispatchers.IO) { repository.saveImported(pending.rooms) }
+                    replaceRoomsState(pending.rooms, statusMessage = "沒有未儲存的變更")
+                    showSnackbar("已匯入 ${pending.rooms.size} 筆教室資料")
+                } catch (e: IOException) {
+                    showAlert("匯入失敗", "無法寫入教室清單：${e.message}")
+                }
             }
         }
     }
@@ -669,8 +717,22 @@ class SenderViewModel(application: Application) : AndroidViewModel(application) 
 
     override fun onCleared() {
         sendJob?.cancel()
-        _uiState.value.attachment?.preview?.recycle()
         super.onCleared()
+    }
+
+    private fun startsWithJsonArray(bytes: ByteArray): Boolean {
+        var idx = if (bytes.size >= 3 &&
+            bytes[0] == 0xEF.toByte() &&
+            bytes[1] == 0xBB.toByte() &&
+            bytes[2] == 0xBF.toByte()
+        ) 3 else 0
+        while (idx < bytes.size) {
+            val b = bytes[idx].toInt() and 0xFF
+            if (b == '['.code) return true
+            if (!b.toChar().isWhitespace()) return false
+            idx++
+        }
+        return false
     }
 
     private fun checkLanConnected(context: Context): Boolean {
@@ -698,5 +760,29 @@ class SenderViewModel(application: Application) : AndroidViewModel(application) 
             }
         }
         return uri.lastPathSegment?.substringAfterLast('/') ?: "import"
+    }
+
+    companion object {
+        internal const val MAX_IMPORT_FILE_BYTES = 10L * 1024 * 1024
+
+        @Throws(IOException::class)
+        internal fun readImportBytesBounded(
+            input: InputStream,
+            maxBytes: Long = MAX_IMPORT_FILE_BYTES,
+        ): ByteArray {
+            val out = ByteArrayOutputStream()
+            val buf = ByteArray(8192)
+            var total = 0L
+            while (true) {
+                val read = input.read(buf)
+                if (read == -1) break
+                total += read
+                if (total > maxBytes) {
+                    throw ClassroomImportException("匯入檔案不可超過 10 MB。")
+                }
+                out.write(buf, 0, read)
+            }
+            return out.toByteArray()
+        }
     }
 }

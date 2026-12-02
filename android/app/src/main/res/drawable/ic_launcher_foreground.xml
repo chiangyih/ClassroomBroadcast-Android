@@ -1,0 +1,108 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <!-- Subtle elevation shadow beneath notification card (within [21..87] safe zone) -->
+    <path
+        android:fillColor="#24031814"
+        android:pathData="M29.5,47.2 L56.5,47.2 A6.5,6.5 0 0 1 63,53.7 L63,70.7 A6.5,6.5 0 0 1 56.5,77.2 L29.5,77.2 A6.5,6.5 0 0 1 23,70.7 L23,53.7 A6.5,6.5 0 0 1 29.5,47.2 Z" />
+
+    <!-- White rounded notification card: [23..63, 46..76] -->
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M29.5,46 L56.5,46 A6.5,6.5 0 0 1 63,52.5 L63,69.5 A6.5,6.5 0 0 1 56.5,76 L29.5,76 A6.5,6.5 0 0 1 23,69.5 L23,52.5 A6.5,6.5 0 0 1 29.5,46 Z" />
+
+    <!-- Message bar 1 (top, widest) -->
+    <path android:pathData="M30.8,52.7 L55.2,52.7 A1.8,1.8 0 0 1 55.2,56.3 L30.8,56.3 A1.8,1.8 0 0 1 30.8,52.7 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:centerColor="#FF2E8B57"
+                android:endColor="#FF5CE092"
+                android:endX="57"
+                android:endY="54.5"
+                android:startColor="#FF0D6B46"
+                android:startX="29"
+                android:startY="54.5"
+                android:type="linear" />
+        </aapt:attr>
+    </path>
+
+    <!-- Message bar 2 (middle) -->
+    <path android:pathData="M30.8,59.2 L51.2,59.2 A1.8,1.8 0 0 1 51.2,62.8 L30.8,62.8 A1.8,1.8 0 0 1 30.8,59.2 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:centerColor="#FF2E8B57"
+                android:endColor="#FF5CE092"
+                android:endX="53"
+                android:endY="61"
+                android:startColor="#FF0D6B46"
+                android:startX="29"
+                android:startY="61"
+                android:type="linear" />
+        </aapt:attr>
+    </path>
+
+    <!-- Message bar 3 (bottom, shortest) -->
+    <path android:pathData="M30.8,65.7 L45.7,65.7 A1.8,1.8 0 0 1 45.7,69.3 L30.8,69.3 A1.8,1.8 0 0 1 30.8,65.7 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:centerColor="#FF2E8B57"
+                android:endColor="#FF5CE092"
+                android:endX="47.5"
+                android:endY="67.5"
+                android:startColor="#FF0D6B46"
+                android:startX="29"
+                android:startY="67.5"
+                android:type="linear" />
+        </aapt:attr>
+    </path>
+
+    <!-- Wireless broadcast arc 1 (inner, center=(58,50), R=10.5, hw=2.1) -->
+    <path android:pathData="M59.54,37.49 A12.6,12.6 0 0 1 70.53,48.68 A2.1,2.1 0 0 1 66.35,49.12 A8.4,8.4 0 0 0 59.02,41.66 A2.1,2.1 0 0 1 59.54,37.49 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:centerColor="#FFFFD166"
+                android:endColor="#FFFFB300"
+                android:endX="70"
+                android:endY="49"
+                android:startColor="#FFFFE673"
+                android:startX="59"
+                android:startY="38"
+                android:type="linear" />
+        </aapt:attr>
+    </path>
+
+    <!-- Wireless broadcast arc 2 (middle, center=(58,50), R=17.5, hw=2.1) -->
+    <path android:pathData="M60.39,30.55 A19.6,19.6 0 0 1 77.49,47.95 A2.1,2.1 0 0 1 73.32,48.39 A15.4,15.4 0 0 0 59.88,34.71 A2.1,2.1 0 0 1 60.39,30.55 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:centerColor="#FFFFD166"
+                android:endColor="#FFFFB300"
+                android:endX="77"
+                android:endY="48"
+                android:startColor="#FFFFE673"
+                android:startX="60"
+                android:startY="31"
+                android:type="linear" />
+        </aapt:attr>
+    </path>
+
+    <!-- Wireless broadcast arc 3 (outer, center=(58,50), R=24.5, hw=2.1, max bounds [60.7..84.5, 23.6..47.7]) -->
+    <path android:pathData="M61.24,23.6 A26.6,26.6 0 0 1 84.45,47.22 A2.1,2.1 0 0 1 80.28,47.66 A22.4,22.4 0 0 0 60.73,27.77 A2.1,2.1 0 0 1 61.24,23.6 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:centerColor="#FFFFD166"
+                android:endColor="#FFFFB300"
+                android:endX="84"
+                android:endY="47"
+                android:startColor="#FFFFE673"
+                android:startX="61"
+                android:startY="24"
+                android:type="linear" />
+        </aapt:attr>
+    </path>
+</vector>

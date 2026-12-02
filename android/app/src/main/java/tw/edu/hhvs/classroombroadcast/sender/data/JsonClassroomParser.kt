@@ -87,8 +87,8 @@ object JsonClassroomParser {
                 throw ClassroomImportException("第 ${idx + 1} 筆教室資料格式錯誤。", e)
             }
 
-            val id = obj.stringField("RoomId")
-            val name = obj.stringField("RoomName")
+            val id = obj.stringField("RoomId")?.trim()
+            val name = obj.stringField("RoomName")?.trim()
             val ipRaw = obj.stringField("IpAddress")
             val port = obj.intField("Port")
             val defaultSelected = obj.booleanField("DefaultSelected", defaultValue = true)
@@ -156,6 +156,9 @@ object JsonClassroomParser {
         val element = this[key] ?: return defaultValue
         val primitive = element as? JsonPrimitive
             ?: throw ClassroomImportException("$key 欄位須為布林值。")
+        if (primitive.isString) {
+            throw ClassroomImportException("$key 欄位須為布林值。")
+        }
         return primitive.booleanOrNull
             ?: throw ClassroomImportException("$key 欄位須為布林值。")
     }

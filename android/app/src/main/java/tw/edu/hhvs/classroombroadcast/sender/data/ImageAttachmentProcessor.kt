@@ -75,24 +75,24 @@ object ImageAttachmentProcessor {
         val orientation = readExifOrientation(rawBytes)
         val isPng = rawBytes.startsWith(PNG_MAGIC)
         val isJpeg = rawBytes.startsWith(JPEG_MAGIC)
+        val isStandardOrientation =
+            orientation == ExifInterface.ORIENTATION_NORMAL ||
+                orientation == ExifInterface.ORIENTATION_UNDEFINED
 
-        // Fast path: keep original PNG/JPEG untouched if already within receiver limits.
+        // Fast path: keep original PNG/JPEG untouched only when within receiver limits and no EXIF transform is needed.
         if ((isPng || isJpeg) &&
+            isStandardOrientation &&
             rawBytes.size <= ImageWire.MAX_IMAGE_BYTES &&
             rawWidth <= ImageWire.MAX_DIMENSION &&
             rawHeight <= ImageWire.MAX_DIMENSION
         ) {
             val preview = decodeScaledOriented(rawBytes, rawWidth, rawHeight, orientation, MAX_PREVIEW_DIMENSION)
-            val rotated = orientation == ExifInterface.ORIENTATION_ROTATE_90 ||
-                orientation == ExifInterface.ORIENTATION_ROTATE_270 ||
-                orientation == ExifInterface.ORIENTATION_TRANSPOSE ||
-                orientation == ExifInterface.ORIENTATION_TRANSVERSE
             return PreparedImage(
                 name = displayName,
                 bytes = rawBytes,
                 preview = preview,
-                width = if (rotated) rawHeight else rawWidth,
-                height = if (rotated) rawWidth else rawHeight,
+                width = rawWidth,
+                height = rawHeight,
                 wasCompressed = false,
             )
         }

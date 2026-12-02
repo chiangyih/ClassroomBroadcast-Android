@@ -1,0 +1,81 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <!-- Deep dark forest-teal base canvas -->
+    <path android:pathData="M0,0 L108,0 L108,108 L0,108 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:centerColor="#FF0A3331"
+                android:endColor="#FF114F3F"
+                android:endX="108"
+                android:endY="108"
+                android:startColor="#FF051E24"
+                android:startX="0"
+                android:startY="0"
+                android:type="linear" />
+        </aapt:attr>
+    </path>
+
+    <!-- Soft emerald radial glow behind the bottom-right waves -->
+    <path android:pathData="M0,0 L108,0 L108,108 L0,108 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:centerX="84"
+                android:centerY="72"
+                android:endColor="#001F6E43"
+                android:gradientRadius="40"
+                android:startColor="#702E8B57"
+                android:type="radial" />
+        </aapt:attr>
+    </path>
+
+    <!-- Back-right brand mint-green wave -->
+    <path android:pathData="M34,88 C58,84 78,70 108,69 L108,108 L34,108 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:centerColor="#FF2E8B57"
+                android:endColor="#FF6CE29B"
+                android:endX="104"
+                android:endY="69"
+                android:startColor="#FF1F6E43"
+                android:startX="44"
+                android:startY="88"
+                android:type="linear" />
+        </aapt:attr>
+    </path>
+
+    <!-- Front-left deep emerald wave -->
+    <path android:pathData="M0,74 C24,70 46,84 78,92 L108,94 L108,108 L0,108 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:centerColor="#FF1F6E43"
+                android:endColor="#FF0E4D3A"
+                android:endX="76"
+                android:endY="94"
+                android:startColor="#FF2E8B57"
+                android:startX="8"
+                android:startY="72"
+                android:type="linear" />
+        </aapt:attr>
+    </path>
+
+    <!-- Front-right luminous golden wave -->
+    <path android:pathData="M34,93 C58,89 78,76 108,71 L108,108 L34,108 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:centerColor="#FFFFC226"
+                android:endColor="#FFFFD166"
+                android:endX="104"
+                android:endY="72"
+                android:startColor="#FFE09F1F"
+                android:startX="42"
+                android:startY="92"
+                android:type="linear" />
+        </aapt:attr>
+    </path>
+</vector>

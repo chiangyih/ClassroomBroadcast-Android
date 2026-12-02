@@ -5,9 +5,13 @@ import tw.edu.hhvs.classroombroadcast.sender.model.TargetRuntimeState
 
 object TargetValidator {
     const val MAX_ID_OR_NAME_LENGTH = 100
+    const val RESERVED_TEMPORARY_ID = "__temporary__"
 
     fun isValidRoomId(id: String?): Boolean =
-        !id.isNullOrBlank() && id.length <= MAX_ID_OR_NAME_LENGTH && id.none { it.isISOControl() }
+        !id.isNullOrBlank() &&
+            id.length <= MAX_ID_OR_NAME_LENGTH &&
+            id.none { it.isISOControl() } &&
+            !id.trim().equals(RESERVED_TEMPORARY_ID, ignoreCase = true)
 
     fun isValidRoomName(name: String?): Boolean =
         !name.isNullOrBlank() && name.length <= MAX_ID_OR_NAME_LENGTH && name.none { it.isISOControl() }
@@ -78,6 +82,9 @@ object TargetValidator {
     ): Result<ClassroomTarget> {
         val trimmedId = roomId.trim()
         val trimmedName = roomName.trim()
+        if (trimmedId.equals(RESERVED_TEMPORARY_ID, ignoreCase = true)) {
+            return Result.failure(IllegalArgumentException("教室 ID 不可使用系統保留字「$RESERVED_TEMPORARY_ID」。"))
+        }
         if (!isValidRoomId(trimmedId)) {
             return Result.failure(IllegalArgumentException("教室 ID 不可空白、超過 100 個字元或包含控制字元。"))
         }

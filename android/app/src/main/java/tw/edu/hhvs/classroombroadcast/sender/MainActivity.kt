@@ -11,6 +11,9 @@ import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.core.content.FileProvider
+import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import tw.edu.hhvs.classroombroadcast.sender.ui.SenderApp
 import tw.edu.hhvs.classroombroadcast.sender.ui.SenderViewModel
 import tw.edu.hhvs.classroombroadcast.sender.ui.theme.ClassroomBroadcastTheme
@@ -37,6 +40,10 @@ class MainActivity : ComponentActivity() {
         pendingCameraUri = null
         if (success && uri != null) {
             viewModel.attachImageFromUri(uri)
+        } else if (uri != null) {
+            lifecycleScope.launch(Dispatchers.IO) {
+                deleteCameraFileForUri(uri)
+            }
         }
     }
 
@@ -51,6 +58,12 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        pendingCameraUri = savedInstanceState?.getString(KEY_PENDING_CAMERA_URI)?.let(Uri::parse)
+        val activePendingUri = pendingCameraUri
+        val isFreshLaunch = savedInstanceState == null
+        lifecycleScope.launch(Dispatchers.IO) {
+            cleanupCameraCache(freshLaunch = isFreshLaunch, activePendingUri = activePendingUri)
+        }
         if (savedInstanceState == null) {
             handleIncomingIntent(intent)
         }
@@ -80,6 +93,11 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        pendingCameraUri?.let { outState.putString(KEY_PENDING_CAMERA_URI, it.toString()) }
+    }
+
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
@@ -92,16 +110,48 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun launchCameraCapture() {
-        val dir = File(cacheDir, "camera").apply { mkdirs() }
-        val file = File(dir, "capture_${UUID.randomUUID().toString().replace("-", "").take(8)}.jpg")
+        val dir = File(cacheDir, CAMERA_CACHE_DIR).apply { mkdirs() }
+        val file = File(dir, "$CAMERA_FILE_PREFIX${UUID.randomUUID().toString().replace("-", "").take(8)}$CAMERA_FILE_SUFFIX")
         val uri = FileProvider.getUriForFile(this, "${BuildConfig.APPLICATION_ID}.fileprovider", file)
         pendingCameraUri = uri
         takePhotoLauncher.launch(uri)
     }
 
+    private fun cleanupCameraCache(freshLaunch: Boolean, activePendingUri: Uri?) {
+        val cameraDir = File(cacheDir, CAMERA_CACHE_DIR)
+        if (!cameraDir.isDirectory) return
+        val activeFileName = activePendingUri?.lastPathSegment
+        val cutoffMillis = System.currentTimeMillis() - CAMERA_CACHE_MAX_AGE_MS
+        cameraDir.listFiles()?.forEach { file ->
+            if (!file.isFile) return@forEach
+            val name = file.name
+            if (!name.startsWith(CAMERA_FILE_PREFIX) || !name.endsWith(CAMERA_FILE_SUFFIX)) return@forEach
+            if (activeFileName != null && name == activeFileName) return@forEach
+            if (freshLaunch || file.lastModified() < cutoffMillis) {
+                file.delete()
+            }
+        }
+    }
+
+    private fun deleteCameraFileForUri(uri: Uri) {
+        val name = uri.lastPathSegment ?: return
+        if (!name.startsWith(CAMERA_FILE_PREFIX) ||
+            !name.endsWith(CAMERA_FILE_SUFFIX) ||
+            name.contains('/') ||
+            name.contains('\\')
+        ) {
+            return
+        }
+        val file = File(File(cacheDir, CAMERA_CACHE_DIR), name)
+        if (file.isFile) {
+            file.delete()
+        }
+    }
+
     private fun handleIncomingIntent(intent: Intent?) {
         if (intent?.action != Intent.ACTION_SEND) return
         val mime = intent.type ?: return
+        var handled = false
         when {
             mime.startsWith("image/") -> {
                 val uri = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
@@ -112,16 +162,30 @@ class MainActivity : ComponentActivity() {
                 }
                 if (uri != null) {
                     viewModel.attachImageFromUri(uri)
+                    handled = true
                 }
                 intent.getStringExtra(Intent.EXTRA_TEXT)?.takeIf { it.isNotBlank() }?.let {
                     viewModel.handleSharedText(it)
+                    handled = true
                 }
             }
             mime == "text/plain" -> {
-                intent.getStringExtra(Intent.EXTRA_TEXT)?.let {
+                intent.getStringExtra(Intent.EXTRA_TEXT)?.takeIf { it.isNotBlank() }?.let {
                     viewModel.handleSharedText(it)
+                    handled = true
                 }
             }
         }
+        if (handled) {
+            viewModel.requestNavigateToBroadcast()
+        }
+    }
+
+    private companion object {
+        const val KEY_PENDING_CAMERA_URI = "pending_camera_uri"
+        const val CAMERA_CACHE_DIR = "camera"
+        const val CAMERA_FILE_PREFIX = "capture_"
+        const val CAMERA_FILE_SUFFIX = ".jpg"
+        const val CAMERA_CACHE_MAX_AGE_MS = 24L * 60 * 60 * 1000
     }
 }

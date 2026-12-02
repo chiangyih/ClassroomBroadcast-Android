@@ -4,11 +4,11 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -26,7 +26,6 @@ import java.net.Socket
 import java.time.LocalTime
 import java.time.format.DateTimeFormatter
 import java.util.concurrent.ConcurrentHashMap
-import kotlin.coroutines.resume
 
 /**
  * Plaintext TCP 55000 image notification broadcaster matching Windows 1.6.1 behavior:
@@ -84,6 +83,7 @@ object TcpImageBroadcastService {
                                     packet = packet,
                                     image = image,
                                     timeoutMs = timeoutMs,
+                                    ioDispatcher = ioDispatcher,
                                 )
                             }
 
@@ -153,17 +153,11 @@ object TcpImageBroadcastService {
         packet: BroadcastPacket,
         image: ByteArray,
         timeoutMs: Int,
-    ): AckPacket? = suspendCancellableCoroutine { cont ->
+        ioDispatcher: CoroutineDispatcher,
+    ): AckPacket? = coroutineScope {
         val socket = Socket()
-        cont.invokeOnCancellation {
+        val deferred = async(ioDispatcher) {
             try {
-                socket.close()
-            } catch (_: IOException) {
-            }
-        }
-
-        val worker = Thread {
-            val result = try {
                 socket.tcpNoDelay = true
                 socket.soTimeout = timeoutMs
                 socket.connect(InetSocketAddress(host, port), timeoutMs)
@@ -180,11 +174,16 @@ object TcpImageBroadcastService {
                 } catch (_: IOException) {
                 }
             }
-            if (cont.isActive) {
-                cont.resume(result)
-            }
         }
-        worker.isDaemon = true
-        worker.start()
+        try {
+            deferred.await()
+        } catch (e: CancellationException) {
+            try {
+                socket.close()
+            } catch (_: IOException) {
+            }
+            deferred.cancel()
+            throw e
+        }
     }
 }

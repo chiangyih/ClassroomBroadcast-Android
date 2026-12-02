@@ -1,6 +1,5 @@
 package tw.edu.hhvs.classroombroadcast.sender.ui
 
-import android.net.Uri
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -28,6 +27,7 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -58,10 +58,18 @@ fun SenderApp(
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     var currentTab by rememberSaveable { mutableStateOf(SenderTab.Broadcast) }
+    var handledShareNavTick by rememberSaveable { mutableIntStateOf(0) }
     val snackbarHostState = remember { SnackbarHostState() }
 
     LaunchedEffect(initialTabOverride) {
         if (initialTabOverride != null) currentTab = initialTabOverride
+    }
+
+    LaunchedEffect(uiState.navigateToBroadcastTick) {
+        if (uiState.navigateToBroadcastTick > handledShareNavTick) {
+            handledShareNavTick = uiState.navigateToBroadcastTick
+            currentTab = SenderTab.Broadcast
+        }
     }
 
     LaunchedEffect(uiState.snackbarMessage) {
@@ -86,6 +94,7 @@ fun SenderApp(
                     },
                     colors = TopAppBarDefaults.topAppBarColors(
                         containerColor = MaterialTheme.colorScheme.surface,
+                        titleContentColor = MaterialTheme.colorScheme.onSurface,
                     ),
                 )
             },
@@ -99,7 +108,7 @@ fun SenderApp(
                                 selected = currentTab == tab,
                                 onClick = { if (enabled) currentTab = tab },
                                 enabled = enabled,
-                                icon = { Icon(tab.icon, contentDescription = tab.label) },
+                                icon = { Icon(tab.icon, contentDescription = null) },
                                 label = { Text(tab.label) },
                             )
                         }
@@ -120,7 +129,7 @@ fun SenderApp(
                                 selected = currentTab == tab,
                                 onClick = { if (enabled) currentTab = tab },
                                 enabled = enabled,
-                                icon = { Icon(tab.icon, contentDescription = tab.label) },
+                                icon = { Icon(tab.icon, contentDescription = null) },
                                 label = { Text(tab.label) },
                             )
                         }

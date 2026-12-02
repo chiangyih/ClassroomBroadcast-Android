@@ -101,9 +101,31 @@ class ClassroomRepository(private val dataDir: File) {
         val suffix = UUID.randomUUID().toString().replace("-", "").take(8)
         val backup = File(dataDir, "$FILE_NAME.$stamp.$suffix.bak")
         Files.copy(target.toPath(), backup.toPath(), StandardCopyOption.REPLACE_EXISTING)
+        pruneOldBackups(keepFile = backup)
+    }
+
+    private fun pruneOldBackups(keepFile: File) {
+        val others = dataDir.listFiles { file ->
+            file.isFile &&
+                file.name.startsWith("$FILE_NAME.") &&
+                file.name.endsWith(".bak") &&
+                file.name != keepFile.name
+        } ?: return
+
+        val stale = others
+            .sortedWith(
+                compareByDescending<File> { it.lastModified() }
+                    .thenByDescending { it.name },
+            )
+            .drop(MAX_BACKUP_FILES - 1)
+
+        for (old in stale) {
+            old.delete()
+        }
     }
 
     companion object {
         const val FILE_NAME = "classrooms.json"
+        const val MAX_BACKUP_FILES = 10
     }
 }

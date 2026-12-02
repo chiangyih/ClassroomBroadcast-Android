@@ -47,4 +47,22 @@ class TargetValidatorTest {
         assertTrue(TargetValidator.hasDuplicateIpForImage(listOf(a, b)))
         assertFalse(TargetValidator.hasDuplicateIpForImage(listOf(a, c)))
     }
+
+    @Test
+    fun rejectsReservedTemporaryRoomId() {
+        assertFalse(TargetValidator.isValidRoomId("__temporary__"))
+        assertFalse(TargetValidator.isValidRoomId("__TEMPORARY__"))
+        assertFalse(TargetValidator.isValidRoomId(" __Temporary__ "))
+        assertTrue(TargetValidator.isValidRoomId("temporary"))
+
+        val result = TargetValidator.validateNewClassroom(
+            roomId = " __temporary__ ",
+            roomName = "測試教室",
+            ipText = "192.0.2.20",
+            portText = "55000",
+            defaultSelected = true,
+            existingRooms = emptyList(),
+        )
+        assertTrue(result.isFailure)
+    }
 }

@@ -1,18 +1,27 @@
 package tw.edu.hhvs.classroombroadcast.sender.ui.screens
 
+import android.content.res.Configuration
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Close
@@ -42,12 +51,21 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import tw.edu.hhvs.classroombroadcast.sender.model.ClassroomTarget
+import tw.edu.hhvs.classroombroadcast.sender.model.TargetRuntimeState
 import tw.edu.hhvs.classroombroadcast.sender.ui.SenderUiState
 import tw.edu.hhvs.classroombroadcast.sender.ui.theme.BroadcastColors
+import tw.edu.hhvs.classroombroadcast.sender.ui.theme.ClassroomBroadcastTheme
 
 @Composable
 fun ClassroomsScreen(
@@ -82,183 +100,234 @@ fun ClassroomsScreen(
         }
     }
 
-    Column(modifier = modifier.fillMaxSize()) {
-        // Action header
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            Text(
-                text = "可匯入 Excel（.xlsx）或 Windows 版 classrooms.json，也可直接編輯名稱或新增／刪除教室。清單畫面隱藏 IP 位址。",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+    BoxWithConstraints(modifier = modifier.fillMaxSize()) {
+        val isWideTablet = maxWidth >= 760.dp
 
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
+        Column(modifier = Modifier.fillMaxSize()) {
+            // Action header
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                FilledTonalButton(
-                    onClick = {
-                        if (uiState.hasUnsavedNameChanges) {
-                            showUnsavedImportWarning = true
-                        } else {
-                            onLaunchImportPicker()
-                        }
-                    },
-                    enabled = !uiState.isSending,
-                    modifier = Modifier.weight(1f),
-                ) {
-                    Icon(Icons.Default.FileUpload, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text("匯入 .xlsx / JSON")
-                }
-
-                Button(
-                    onClick = { showAddDialog = true },
-                    enabled = !uiState.isSending,
-                    modifier = Modifier.weight(0.85f),
-                ) {
-                    Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text("新增教室")
-                }
-            }
-
-            if (uiState.rooms.isNotEmpty()) {
-                OutlinedTextField(
-                    value = searchQuery,
-                    onValueChange = { searchQuery = it },
-                    singleLine = true,
-                    leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
-                    trailingIcon = {
-                        if (searchQuery.isNotEmpty()) {
-                            IconButton(onClick = { searchQuery = "" }) {
-                                Icon(Icons.Default.Close, contentDescription = "清除搜尋")
-                            }
-                        }
-                    },
-                    placeholder = { Text("搜尋教室名稱或 ID（共 ${uiState.rooms.size} 間）") },
-                    modifier = Modifier.fillMaxWidth(),
+                Text(
+                    text = "可匯入 Excel（.xlsx）或 Windows 版 classrooms.json，也可直接編輯名稱或新增／刪除教室。清單畫面隱藏 IP 位址。",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-            }
-        }
 
-        HorizontalDivider()
-
-        // Editable list
-        LazyColumn(
-            modifier = Modifier
-                .weight(1f)
-                .fillMaxWidth(),
-            contentPadding = PaddingValues(16.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            if (filteredRooms.isEmpty()) {
-                item {
-                    Surface(
-                        color = MaterialTheme.colorScheme.surface,
-                        tonalElevation = 1.dp,
-                        modifier = Modifier.fillMaxWidth(),
-                    ) {
-                        Text(
-                            text = if (uiState.rooms.isEmpty()) {
-                                "目前尚無教室資料。請點選上方「匯入 .xlsx / JSON」或「新增教室」。"
-                            } else {
-                                "找不到符合搜尋條件的教室。"
-                            },
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(20.dp),
-                        )
+                val launchImport = {
+                    if (uiState.hasUnsavedNameChanges) {
+                        showUnsavedImportWarning = true
+                    } else {
+                        onLaunchImportPicker()
                     }
                 }
-            } else {
-                items(filteredRooms, key = { it.target.roomId }) { item ->
-                    val room = item.target
-                    val draftName = uiState.nameDrafts[room.roomId] ?: room.roomName
-                    val isDirty = draftName != room.roomName
-                    ElevatedCard(modifier = Modifier.fillMaxWidth()) {
-                        Column(
-                            modifier = Modifier.padding(12.dp),
-                            verticalArrangement = Arrangement.spacedBy(6.dp),
+
+                if (isWideTablet) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        FilledTonalButton(
+                            onClick = launchImport,
+                            enabled = !uiState.isSending,
+                            modifier = Modifier.heightIn(min = 48.dp),
                         ) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                            ) {
-                                Text(
-                                    text = "ID：${room.roomId}" + if (isDirty) "（已修改）" else "",
-                                    style = MaterialTheme.typography.labelLarge,
-                                    color = if (isDirty) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                                    fontWeight = FontWeight.SemiBold,
-                                )
-                                IconButton(
-                                    onClick = { deleteCandidate = room },
-                                    enabled = !uiState.isSending,
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Default.DeleteOutline,
-                                        contentDescription = "刪除 ${room.roomName}",
-                                        tint = MaterialTheme.colorScheme.error,
-                                    )
-                                }
-                            }
-                            OutlinedTextField(
-                                value = draftName,
-                                onValueChange = { onUpdateNameDraft(room.roomId, it) },
-                                enabled = !uiState.isSending,
-                                singleLine = true,
-                                label = { Text("教室名稱（可編輯）") },
-                                modifier = Modifier.fillMaxWidth(),
+                            Icon(Icons.Default.FileUpload, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text("匯入 .xlsx / JSON", maxLines = 1)
+                        }
+
+                        Button(
+                            onClick = { showAddDialog = true },
+                            enabled = !uiState.isSending,
+                            modifier = Modifier.heightIn(min = 48.dp),
+                        ) {
+                            Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text("新增教室", maxLines = 1)
+                        }
+
+                        if (uiState.rooms.isNotEmpty()) {
+                            ClassroomSearchField(
+                                query = searchQuery,
+                                onQueryChange = { searchQuery = it },
+                                roomCount = uiState.rooms.size,
+                                modifier = Modifier.weight(1f),
                             )
                         }
                     }
-                }
-            }
-        }
-
-        // Bottom save bar
-        if (uiState.rooms.isNotEmpty()) {
-            Surface(tonalElevation = 3.dp, modifier = Modifier.fillMaxWidth()) {
-                Column(
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    Text(
-                        text = uiState.namesStatusMessage,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = if (uiState.hasUnsavedNameChanges) {
-                            MaterialTheme.colorScheme.primary
-                        } else {
-                            MaterialTheme.colorScheme.onSurfaceVariant
-                        },
-                        fontWeight = if (uiState.hasUnsavedNameChanges) FontWeight.SemiBold else FontWeight.Normal,
-                    )
+                } else {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
-                        OutlinedButton(
-                            onClick = onResetNameDrafts,
-                            enabled = !uiState.isSending && uiState.hasUnsavedNameChanges,
-                            modifier = Modifier.weight(1f),
+                        FilledTonalButton(
+                            onClick = launchImport,
+                            enabled = !uiState.isSending,
+                            modifier = Modifier
+                                .weight(1f)
+                                .heightIn(min = 48.dp),
                         ) {
-                            Text("還原變更")
+                            Icon(Icons.Default.FileUpload, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text("匯入 .xlsx / JSON", maxLines = 1)
                         }
+
                         Button(
-                            onClick = onSaveNameDrafts,
-                            enabled = !uiState.isSending && uiState.hasUnsavedNameChanges,
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = BroadcastColors.DisplayedBg,
-                                contentColor = BroadcastColors.DisplayedFg,
-                            ),
-                            modifier = Modifier.weight(1f),
+                            onClick = { showAddDialog = true },
+                            enabled = !uiState.isSending,
+                            modifier = Modifier
+                                .weight(0.85f)
+                                .heightIn(min = 48.dp),
                         ) {
-                            Text("儲存名稱", fontWeight = FontWeight.Bold)
+                            Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text("新增教室", maxLines = 1)
+                        }
+                    }
+
+                    if (uiState.rooms.isNotEmpty()) {
+                        ClassroomSearchField(
+                            query = searchQuery,
+                            onQueryChange = { searchQuery = it },
+                            roomCount = uiState.rooms.size,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
+                }
+            }
+
+            HorizontalDivider()
+
+            // Editable list / adaptive grid
+            LazyVerticalGrid(
+                columns = GridCells.Adaptive(minSize = 360.dp),
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth(),
+                contentPadding = PaddingValues(16.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                if (filteredRooms.isEmpty()) {
+                    item(span = { GridItemSpan(maxLineSpan) }) {
+                        Surface(
+                            color = MaterialTheme.colorScheme.surface,
+                            shape = RoundedCornerShape(12.dp),
+                            tonalElevation = 1.dp,
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Text(
+                                text = if (uiState.rooms.isEmpty()) {
+                                    "目前尚無教室資料。請點選上方「匯入 .xlsx / JSON」或「新增教室」。"
+                                } else {
+                                    "找不到符合搜尋條件的教室。"
+                                },
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(20.dp),
+                            )
+                        }
+                    }
+                } else {
+                    items(filteredRooms, key = { it.target.roomId }) { item ->
+                        val room = item.target
+                        val draftName = uiState.nameDrafts[room.roomId] ?: room.roomName
+                        val isDirty = draftName != room.roomName
+                        ElevatedCard(modifier = Modifier.fillMaxWidth()) {
+                            Column(
+                                modifier = Modifier.padding(12.dp),
+                                verticalArrangement = Arrangement.spacedBy(6.dp),
+                            ) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                ) {
+                                    Text(
+                                        text = "ID：${room.roomId}" + if (isDirty) "（已修改）" else "",
+                                        style = MaterialTheme.typography.labelLarge,
+                                        color = if (isDirty) {
+                                            MaterialTheme.colorScheme.primary
+                                        } else {
+                                            MaterialTheme.colorScheme.onSurfaceVariant
+                                        },
+                                        fontWeight = FontWeight.SemiBold,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier.weight(1f),
+                                    )
+                                    IconButton(
+                                        onClick = { deleteCandidate = room },
+                                        enabled = !uiState.isSending,
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Default.DeleteOutline,
+                                            contentDescription = "刪除 ${room.roomName}（${room.roomId}）",
+                                            tint = MaterialTheme.colorScheme.error,
+                                        )
+                                    }
+                                }
+                                OutlinedTextField(
+                                    value = draftName,
+                                    onValueChange = { onUpdateNameDraft(room.roomId, it) },
+                                    enabled = !uiState.isSending,
+                                    singleLine = true,
+                                    label = { Text("教室名稱（可編輯）") },
+                                    modifier = Modifier.fillMaxWidth(),
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Bottom save bar
+            if (uiState.rooms.isNotEmpty()) {
+                HorizontalDivider()
+                Surface(tonalElevation = 3.dp, modifier = Modifier.fillMaxWidth()) {
+                    Column(
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Text(
+                            text = uiState.namesStatusMessage,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = if (uiState.hasUnsavedNameChanges) {
+                                MaterialTheme.colorScheme.primary
+                            } else {
+                                MaterialTheme.colorScheme.onSurfaceVariant
+                            },
+                            fontWeight = if (uiState.hasUnsavedNameChanges) FontWeight.SemiBold else FontWeight.Normal,
+                            modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                        )
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            OutlinedButton(
+                                onClick = onResetNameDrafts,
+                                enabled = !uiState.isSending && uiState.hasUnsavedNameChanges,
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .heightIn(min = 48.dp),
+                            ) {
+                                Text("還原變更")
+                            }
+                            Button(
+                                onClick = onSaveNameDrafts,
+                                enabled = !uiState.isSending && uiState.hasUnsavedNameChanges,
+                                colors = BroadcastColors.saveButtonColors(),
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .heightIn(min = 48.dp),
+                            ) {
+                                Text("儲存名稱", fontWeight = FontWeight.Bold)
+                            }
                         }
                     }
                 }
@@ -303,7 +372,10 @@ fun ClassroomsScreen(
                         onDeleteClassroom(room.roomId)
                         deleteCandidate = null
                     },
-                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = MaterialTheme.colorScheme.error,
+                        contentColor = MaterialTheme.colorScheme.onError,
+                    ),
                 ) { Text("刪除") }
             },
             dismissButton = {
@@ -311,6 +383,36 @@ fun ClassroomsScreen(
             },
         )
     }
+}
+
+@Composable
+private fun ClassroomSearchField(
+    query: String,
+    onQueryChange: (String) -> Unit,
+    roomCount: Int,
+    modifier: Modifier = Modifier,
+) {
+    OutlinedTextField(
+        value = query,
+        onValueChange = onQueryChange,
+        singleLine = true,
+        leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
+        trailingIcon = {
+            if (query.isNotEmpty()) {
+                IconButton(onClick = { onQueryChange("") }) {
+                    Icon(Icons.Default.Close, contentDescription = "清除搜尋")
+                }
+            }
+        },
+        placeholder = {
+            Text(
+                text = "搜尋教室名稱或 ID（共 $roomCount 間）",
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        },
+        modifier = modifier,
+    )
 }
 
 @Composable
@@ -335,7 +437,10 @@ private fun AddClassroomDialog(
         onDismissRequest = onDismiss,
         title = { Text("新增教室") },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
                 OutlinedTextField(
                     value = roomId,
                     onValueChange = { roomId = it; errorText = null },
@@ -370,14 +475,23 @@ private fun AddClassroomDialog(
                     modifier = Modifier.fillMaxWidth(),
                 )
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 48.dp)
+                        .clip(RoundedCornerShape(8.dp))
+                        .toggleable(
+                            value = defaultSelected,
+                            role = Role.Switch,
+                            onValueChange = { defaultSelected = it },
+                        )
+                        .padding(horizontal = 4.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween,
                 ) {
                     Text("預設勾選", style = MaterialTheme.typography.bodyMedium)
                     Switch(
                         checked = defaultSelected,
-                        onCheckedChange = { defaultSelected = it },
+                        onCheckedChange = null,
                     )
                 }
                 if (errorText != null) {
@@ -401,4 +515,106 @@ private fun AddClassroomDialog(
             TextButton(onClick = onDismiss) { Text("取消") }
         },
     )
+}
+
+private fun previewClassroomsUiState(withUnsavedDraft: Boolean): SenderUiState {
+    val rooms = listOf(
+        TargetRuntimeState(target = ClassroomTarget(roomId = "R101", roomName = "資訊一甲", ipAddress = "192.0.2.10")),
+        TargetRuntimeState(target = ClassroomTarget(roomId = "R102", roomName = "電子一甲", ipAddress = "192.0.2.11")),
+        TargetRuntimeState(target = ClassroomTarget(roomId = "R103", roomName = "電機一甲", ipAddress = "192.0.2.12")),
+        TargetRuntimeState(target = ClassroomTarget(roomId = "R104", roomName = "機械一甲", ipAddress = "192.0.2.13")),
+    )
+    val drafts = rooms.associate { it.target.roomId to it.target.roomName }.toMutableMap()
+    if (withUnsavedDraft) {
+        drafts["R102"] = "電子一甲（實習大樓 2F）"
+    }
+    return SenderUiState(
+        rooms = rooms,
+        nameDrafts = drafts,
+        namesStatusMessage = if (withUnsavedDraft) "有 1 筆未儲存的教室名稱變更" else "沒有未儲存的變更",
+    )
+}
+
+@Preview(name = "手機直向 - 淺色（有未儲存變更）", showBackground = true, widthDp = 412, heightDp = 880)
+@Composable
+private fun ClassroomsScreenPhoneLightPreview() {
+    ClassroomBroadcastTheme(darkTheme = false) {
+        Surface(color = MaterialTheme.colorScheme.background) {
+            ClassroomsScreen(
+                uiState = previewClassroomsUiState(withUnsavedDraft = true),
+                onLaunchImportPicker = {},
+                onUpdateNameDraft = { _, _ -> },
+                onResetNameDrafts = {},
+                onSaveNameDrafts = {},
+                onAddClassroom = { _, _, _, _, _ -> null },
+                onDeleteClassroom = {},
+            )
+        }
+    }
+}
+
+@Preview(
+    name = "手機直向 - 深色（有未儲存變更）",
+    showBackground = true,
+    widthDp = 412,
+    heightDp = 880,
+    uiMode = Configuration.UI_MODE_NIGHT_YES,
+)
+@Composable
+private fun ClassroomsScreenPhoneDarkPreview() {
+    ClassroomBroadcastTheme(darkTheme = true) {
+        Surface(color = MaterialTheme.colorScheme.background) {
+            ClassroomsScreen(
+                uiState = previewClassroomsUiState(withUnsavedDraft = true),
+                onLaunchImportPicker = {},
+                onUpdateNameDraft = { _, _ -> },
+                onResetNameDrafts = {},
+                onSaveNameDrafts = {},
+                onAddClassroom = { _, _, _, _, _ -> null },
+                onDeleteClassroom = {},
+            )
+        }
+    }
+}
+
+@Preview(name = "平板寬螢幕 - 淺色（雙欄網格）", showBackground = true, widthDp = 900, heightDp = 640)
+@Composable
+private fun ClassroomsScreenTabletPreview() {
+    ClassroomBroadcastTheme(darkTheme = false) {
+        Surface(color = MaterialTheme.colorScheme.background) {
+            ClassroomsScreen(
+                uiState = previewClassroomsUiState(withUnsavedDraft = false),
+                onLaunchImportPicker = {},
+                onUpdateNameDraft = { _, _ -> },
+                onResetNameDrafts = {},
+                onSaveNameDrafts = {},
+                onAddClassroom = { _, _, _, _, _ -> null },
+                onDeleteClassroom = {},
+            )
+        }
+    }
+}
+
+@Preview(
+    name = "平板寬螢幕 - 深色（雙欄網格與停用按鈕）",
+    showBackground = true,
+    widthDp = 900,
+    heightDp = 640,
+    uiMode = Configuration.UI_MODE_NIGHT_YES,
+)
+@Composable
+private fun ClassroomsScreenTabletDarkPreview() {
+    ClassroomBroadcastTheme(darkTheme = true) {
+        Surface(color = MaterialTheme.colorScheme.background) {
+            ClassroomsScreen(
+                uiState = previewClassroomsUiState(withUnsavedDraft = false),
+                onLaunchImportPicker = {},
+                onUpdateNameDraft = { _, _ -> },
+                onResetNameDrafts = {},
+                onSaveNameDrafts = {},
+                onAddClassroom = { _, _, _, _, _ -> null },
+                onDeleteClassroom = {},
+            )
+        }
+    }
 }

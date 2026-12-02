@@ -10,7 +10,15 @@ import java.nio.ByteOrder
 data class ImageMessage(
     val packet: BroadcastPacket,
     val image: ByteArray,
-)
+) {
+    override fun equals(other: Any?): Boolean {
+        if (this === other) return true
+        if (other !is ImageMessage) return false
+        return packet == other.packet && image.contentEquals(other.image)
+    }
+
+    override fun hashCode(): Int = 31 * packet.hashCode() + image.contentHashCode()
+}
 
 class InvalidProtocolDataException(message: String, cause: Throwable? = null) : IOException(message, cause)
 

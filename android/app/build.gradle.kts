@@ -1,8 +1,35 @@
+import java.io.FileInputStream
+import java.util.Properties
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.kotlin.serialization)
 }
+
+val keystoreProps = Properties().apply {
+    val propsFile = rootProject.file("keystore.properties")
+    if (propsFile.isFile) {
+        FileInputStream(propsFile).use { load(it) }
+    }
+}
+
+val releaseStoreFilePath = keystoreProps.getProperty("storeFile")?.trim()?.takeIf { it.isNotEmpty() }
+    ?: System.getenv("SIGNING_STORE_FILE")?.trim()?.takeIf { it.isNotEmpty() }
+val releaseStorePassword = keystoreProps.getProperty("storePassword")?.takeIf { it.isNotEmpty() }
+    ?: System.getenv("SIGNING_STORE_PASSWORD")?.takeIf { it.isNotEmpty() }
+val releaseKeyAlias = keystoreProps.getProperty("keyAlias")?.trim()?.takeIf { it.isNotEmpty() }
+    ?: System.getenv("SIGNING_KEY_ALIAS")?.trim()?.takeIf { it.isNotEmpty() }
+val releaseKeyPassword = keystoreProps.getProperty("keyPassword")?.takeIf { it.isNotEmpty() }
+    ?: System.getenv("SIGNING_KEY_PASSWORD")?.takeIf { it.isNotEmpty() }
+
+val resolvedReleaseStoreFile = releaseStoreFilePath?.let { path ->
+    rootProject.file(path).takeIf { it.isFile } ?: file(path).takeIf { it.isFile }
+}
+val hasCompleteReleaseSigning = resolvedReleaseStoreFile != null &&
+    releaseStorePassword != null &&
+    releaseKeyAlias != null &&
+    releaseKeyPassword != null
 
 android {
     namespace = "tw.edu.hhvs.classroombroadcast.sender"
@@ -22,9 +49,22 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
+    signingConfigs {
+        if (hasCompleteReleaseSigning) {
+            create("release") {
+                storeFile = resolvedReleaseStoreFile
+                storePassword = releaseStorePassword
+                keyAlias = releaseKeyAlias
+                keyPassword = releaseKeyPassword
+            }
+        }
+    }
+
     buildTypes {
         release {
-            isMinifyEnabled = false
+            isMinifyEnabled = true
+            isShrinkResources = true
+            signingConfig = signingConfigs.findByName("release")
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"

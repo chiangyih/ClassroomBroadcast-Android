@@ -1,5 +1,6 @@
 package tw.edu.hhvs.classroombroadcast.sender.ui.screens
 
+import android.content.res.Configuration
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -9,6 +10,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -23,6 +26,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
@@ -39,7 +43,6 @@ import androidx.compose.material.icons.filled.WifiOff
 import androidx.compose.material.icons.filled.ZoomIn
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ElevatedCard
@@ -73,19 +76,28 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import tw.edu.hhvs.classroombroadcast.sender.data.PreparedImage
 import tw.edu.hhvs.classroombroadcast.sender.model.BroadcastSettings
+import tw.edu.hhvs.classroombroadcast.sender.model.ClassroomTarget
+import tw.edu.hhvs.classroombroadcast.sender.model.DeliveryStatus
 import tw.edu.hhvs.classroombroadcast.sender.model.ResultScope
 import tw.edu.hhvs.classroombroadcast.sender.model.TargetRuntimeState
 import tw.edu.hhvs.classroombroadcast.sender.protocol.PacketCodec
 import tw.edu.hhvs.classroombroadcast.sender.ui.SenderUiState
 import tw.edu.hhvs.classroombroadcast.sender.ui.theme.BroadcastColors
+import tw.edu.hhvs.classroombroadcast.sender.ui.theme.ClassroomBroadcastTheme
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -271,10 +283,13 @@ fun BroadcastScreen(
 
 @Composable
 private fun NetworkWarningBanner(onRefresh: () -> Unit) {
+    val (warningBg, warningFg) = BroadcastColors.warningBannerColors()
     Surface(
-        color = BroadcastColors.WarningBg,
+        color = warningBg,
         shape = RoundedCornerShape(12.dp),
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier
+            .fillMaxWidth()
+            .semantics { liveRegion = LiveRegionMode.Polite },
     ) {
         Row(
             modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
@@ -283,17 +298,17 @@ private fun NetworkWarningBanner(onRefresh: () -> Unit) {
             Icon(
                 imageVector = Icons.Default.WifiOff,
                 contentDescription = null,
-                tint = BroadcastColors.WarningFg,
+                tint = warningFg,
             )
             Spacer(modifier = Modifier.width(10.dp))
             Text(
                 text = "目前未偵測到 Wi-Fi 或區網連線，可能無法傳送至教室電腦。",
                 style = MaterialTheme.typography.bodySmall,
-                color = BroadcastColors.WarningFg,
+                color = warningFg,
                 modifier = Modifier.weight(1f),
             )
             TextButton(onClick = onRefresh) {
-                Text("重試", color = BroadcastColors.WarningFg, fontWeight = FontWeight.Bold)
+                Text("重試", color = warningFg, fontWeight = FontWeight.Bold)
             }
         }
     }
@@ -322,6 +337,7 @@ private fun TargetSectionCard(
                         text = "發送對象",
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold,
+                        modifier = Modifier.semantics { heading() },
                     )
                     val tempSuffix = if (uiState.temporaryEnabled) "（含臨時 1）" else ""
                     Text(
@@ -345,7 +361,9 @@ private fun TargetSectionCard(
             FilledTonalButton(
                 onClick = onOpenRoomPicker,
                 enabled = !uiState.isSending,
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 48.dp),
             ) {
                 val label = if (uiState.rooms.isEmpty()) {
                     "選擇教室（尚無清單）"
@@ -356,20 +374,28 @@ private fun TargetSectionCard(
             }
 
             Row(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 48.dp)
+                    .clip(RoundedCornerShape(8.dp))
+                    .toggleable(
+                        value = uiState.temporaryEnabled,
+                        enabled = !uiState.isSending,
+                        role = Role.Checkbox,
+                        onValueChange = onSetTemporaryEnabled,
+                    )
+                    .padding(horizontal = 4.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Checkbox(
                     checked = uiState.temporaryEnabled,
-                    onCheckedChange = onSetTemporaryEnabled,
+                    onCheckedChange = null,
                     enabled = !uiState.isSending,
                 )
+                Spacer(modifier = Modifier.width(8.dp))
                 Text(
                     text = "臨時指定電腦",
                     style = MaterialTheme.typography.bodyMedium,
-                    modifier = Modifier.clickable(enabled = !uiState.isSending) {
-                        onSetTemporaryEnabled(!uiState.temporaryEnabled)
-                    },
                 )
             }
 
@@ -390,6 +416,7 @@ private fun TargetSectionCard(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun MessageSectionCard(
     uiState: SenderUiState,
@@ -410,6 +437,7 @@ private fun MessageSectionCard(
                 text = "廣播訊息",
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.Bold,
+                modifier = Modifier.semantics { heading() },
             )
 
             val overUdpBytes = uiState.attachment == null && uiState.estimatedUdpPacketBytes > PacketCodec.MAX_BYTES
@@ -436,7 +464,9 @@ private fun MessageSectionCard(
                         Text(
                             text = byteHint,
                             color = if (overUdpBytes) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.weight(1f),
                         )
+                        Spacer(modifier = Modifier.width(8.dp))
                         Text("${uiState.messageContent.length} / ${PacketCodec.MAX_CONTENT_LENGTH}")
                     }
                 },
@@ -444,10 +474,10 @@ private fun MessageSectionCard(
             )
 
             // Attachment actions
-            Row(
+            FlowRow(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically,
+                verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 OutlinedButton(
                     onClick = onPickImage,
@@ -497,7 +527,12 @@ private fun MessageSectionCard(
                     shape = RoundedCornerShape(10.dp),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clickable(onClick = onPreviewAttachment),
+                        .clip(RoundedCornerShape(10.dp))
+                        .clickable(
+                            role = Role.Button,
+                            onClickLabel = "放大預覽附圖",
+                            onClick = onPreviewAttachment,
+                        ),
                 ) {
                     Row(
                         modifier = Modifier.padding(8.dp),
@@ -506,7 +541,7 @@ private fun MessageSectionCard(
                     ) {
                         Image(
                             bitmap = img.preview.asImageBitmap(),
-                            contentDescription = img.name,
+                            contentDescription = "附圖縮圖：${img.name}",
                             contentScale = ContentScale.Crop,
                             modifier = Modifier
                                 .size(56.dp)
@@ -529,7 +564,7 @@ private fun MessageSectionCard(
                         }
                         Icon(
                             imageVector = Icons.Default.ZoomIn,
-                            contentDescription = "放大預覽附圖",
+                            contentDescription = null,
                             tint = MaterialTheme.colorScheme.primary,
                         )
                     }
@@ -558,19 +593,15 @@ private fun MessageSectionCard(
                 Button(
                     onClick = onSendBroadcast,
                     enabled = !uiState.isSending && !uiState.attachmentBusy,
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = BroadcastColors.SendButtonBg,
-                        contentColor = BroadcastColors.SendButtonFg,
-                    ),
+                    colors = BroadcastColors.sendButtonColors(),
                     modifier = Modifier
                         .weight(1f)
-                        .height(48.dp),
+                        .heightIn(min = 48.dp),
                 ) {
                     if (uiState.isSending) {
                         CircularProgressIndicator(
                             modifier = Modifier.size(18.dp),
                             strokeWidth = 2.dp,
-                            color = BroadcastColors.SendButtonFg,
                         )
                         Spacer(modifier = Modifier.width(8.dp))
                         Text("發送中…", fontWeight = FontWeight.Bold)
@@ -587,7 +618,7 @@ private fun MessageSectionCard(
                 if (uiState.isSending) {
                     OutlinedButton(
                         onClick = onCancelBroadcast,
-                        modifier = Modifier.height(48.dp),
+                        modifier = Modifier.heightIn(min = 48.dp),
                     ) {
                         Icon(Icons.Default.Stop, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(modifier = Modifier.width(4.dp))
@@ -609,6 +640,7 @@ private fun ResultsHeaderSection(
             text = "回覆結果",
             style = MaterialTheme.typography.titleMedium,
             fontWeight = FontWeight.Bold,
+            modifier = Modifier.semantics { heading() },
         )
         Surface(
             color = MaterialTheme.colorScheme.surfaceVariant,
@@ -682,11 +714,28 @@ private fun TargetResultRow(
     onToggle: () -> Unit,
 ) {
     val (pillBg, pillFg) = BroadcastColors.statusColors(state.status)
+    val rowModifier = if (state.target.isTemporary) {
+        Modifier
+            .fillMaxWidth()
+            .heightIn(min = 56.dp)
+            .padding(horizontal = 10.dp, vertical = 10.dp)
+    } else {
+        Modifier
+            .fillMaxWidth()
+            .heightIn(min = 56.dp)
+            .clip(RoundedCornerShape(12.dp))
+            .toggleable(
+                value = state.isSelected,
+                enabled = enabled,
+                role = Role.Checkbox,
+                onValueChange = { onToggle() },
+            )
+            .padding(horizontal = 10.dp, vertical = 10.dp)
+    }
+
     ElevatedCard(modifier = Modifier.fillMaxWidth()) {
         Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 10.dp, vertical = 10.dp),
+            modifier = rowModifier,
             verticalAlignment = Alignment.CenterVertically,
         ) {
             if (state.target.isTemporary) {
@@ -705,7 +754,7 @@ private fun TargetResultRow(
             } else {
                 Checkbox(
                     checked = state.isSelected,
-                    onCheckedChange = { onToggle() },
+                    onCheckedChange = null,
                     enabled = enabled,
                 )
             }
@@ -732,7 +781,7 @@ private fun TargetResultRow(
                     Spacer(modifier = Modifier.width(8.dp))
                     Surface(
                         color = pillBg,
-                        shape = RoundedCornerShape(6.dp),
+                        shape = RoundedCornerShape(8.dp),
                     ) {
                         Text(
                             text = state.status.label,
@@ -808,6 +857,7 @@ private fun RoomPickerBottomSheet(
                     text = "選擇目標教室（${rooms.count { it.isSelected }} / ${rooms.size}）",
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold,
+                    modifier = Modifier.semantics { heading() },
                 )
                 TextButton(onClick = onDismiss) {
                     Text("完成")
@@ -837,18 +887,21 @@ private fun RoomPickerBottomSheet(
                 OutlinedButton(
                     onClick = onSelectAll,
                     enabled = enabled && rooms.isNotEmpty(),
+                    contentPadding = PaddingValues(horizontal = 8.dp),
                     modifier = Modifier.weight(1f),
-                ) { Text("全選") }
+                ) { Text("全選", maxLines = 1) }
                 OutlinedButton(
                     onClick = onSelectNone,
                     enabled = enabled && rooms.isNotEmpty(),
+                    contentPadding = PaddingValues(horizontal = 8.dp),
                     modifier = Modifier.weight(1f),
-                ) { Text("全不選") }
+                ) { Text("全不選", maxLines = 1) }
                 OutlinedButton(
                     onClick = onInvertSelection,
                     enabled = enabled && rooms.isNotEmpty(),
+                    contentPadding = PaddingValues(horizontal = 8.dp),
                     modifier = Modifier.weight(1f),
-                ) { Text("反選") }
+                ) { Text("反選", maxLines = 1) }
             }
 
             HorizontalDivider()
@@ -870,13 +923,20 @@ private fun RoomPickerBottomSheet(
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .clickable(enabled = enabled) { onToggleRoom(item.target.roomId) }
-                                .padding(vertical = 6.dp),
+                                .heightIn(min = 48.dp)
+                                .clip(RoundedCornerShape(8.dp))
+                                .toggleable(
+                                    value = item.isSelected,
+                                    enabled = enabled,
+                                    role = Role.Checkbox,
+                                    onValueChange = { onToggleRoom(item.target.roomId) },
+                                )
+                                .padding(horizontal = 4.dp, vertical = 6.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Checkbox(
                                 checked = item.isSelected,
-                                onCheckedChange = { onToggleRoom(item.target.roomId) },
+                                onCheckedChange = null,
                                 enabled = enabled,
                             )
                             Text(
@@ -916,7 +976,10 @@ private fun AdvancedSettingsDialog(
         onDismissRequest = onDismiss,
         title = { Text("進階設定") },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Column(
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
                 OutlinedTextField(
                     value = retriesText,
                     onValueChange = { retriesText = it; errorText = null },
@@ -1035,6 +1098,144 @@ private fun ImagePreviewDialog(
                     }
                 }
             }
+        }
+    }
+}
+
+private fun previewBroadcastUiState(isLanConnected: Boolean = true): SenderUiState {
+    val rooms = listOf(
+        TargetRuntimeState(
+            target = ClassroomTarget(roomId = "R101", roomName = "資訊一甲", ipAddress = "192.0.2.10"),
+            isSelected = true,
+            status = DeliveryStatus.Displayed,
+            attemptCount = 1,
+            maxAttempts = 4,
+            lastAckTime = "10:15:02",
+        ),
+        TargetRuntimeState(
+            target = ClassroomTarget(roomId = "R102", roomName = "電子一甲", ipAddress = "192.0.2.11"),
+            isSelected = true,
+            status = DeliveryStatus.Queued,
+            attemptCount = 1,
+            maxAttempts = 4,
+            lastAckTime = "10:15:03",
+        ),
+        TargetRuntimeState(
+            target = ClassroomTarget(roomId = "R103", roomName = "電機一甲", ipAddress = "192.0.2.12"),
+            isSelected = true,
+            status = DeliveryStatus.Sending,
+            attemptCount = 2,
+            maxAttempts = 4,
+        ),
+        TargetRuntimeState(
+            target = ClassroomTarget(roomId = "R104", roomName = "機械一甲", ipAddress = "192.0.2.13"),
+            isSelected = true,
+            status = DeliveryStatus.Unconfirmed,
+            attemptCount = 4,
+            maxAttempts = 4,
+        ),
+        TargetRuntimeState(
+            target = ClassroomTarget(
+                roomId = "R105",
+                roomName = "製圖一甲",
+                ipAddress = "192.0.2.14",
+                defaultSelected = false,
+            ),
+            isSelected = false,
+            status = DeliveryStatus.Idle,
+        ),
+    )
+    return SenderUiState(
+        rooms = rooms,
+        lastRoundKeys = setOf("R101", "R102", "R103", "R104"),
+        messageContent = "請各班班長於下節下課至教務處領取段考通知單。",
+        isLanConnected = isLanConnected,
+    )
+}
+
+@Preview(name = "手機直向 - 淺色", showBackground = true, widthDp = 412, heightDp = 880)
+@Composable
+private fun BroadcastScreenPhoneLightPreview() {
+    ClassroomBroadcastTheme(darkTheme = false) {
+        Surface(color = MaterialTheme.colorScheme.background) {
+            BroadcastScreen(
+                uiState = previewBroadcastUiState(isLanConnected = true),
+                onToggleRoom = {},
+                onSelectAll = {},
+                onSelectNone = {},
+                onInvertSelection = {},
+                onSetTemporaryEnabled = {},
+                onSetTemporaryIp = {},
+                onSetMessageContent = {},
+                onPickImage = {},
+                onTakePhoto = {},
+                onRemoveAttachment = {},
+                onSendBroadcast = {},
+                onCancelBroadcast = {},
+                onSetResultScope = {},
+                onSaveSettings = { _, _, _ -> null },
+                onRefreshNetwork = {},
+            )
+        }
+    }
+}
+
+@Preview(
+    name = "手機直向 - 深色（含離線警告）",
+    showBackground = true,
+    widthDp = 412,
+    heightDp = 880,
+    uiMode = Configuration.UI_MODE_NIGHT_YES,
+)
+@Composable
+private fun BroadcastScreenPhoneDarkPreview() {
+    ClassroomBroadcastTheme(darkTheme = true) {
+        Surface(color = MaterialTheme.colorScheme.background) {
+            BroadcastScreen(
+                uiState = previewBroadcastUiState(isLanConnected = false),
+                onToggleRoom = {},
+                onSelectAll = {},
+                onSelectNone = {},
+                onInvertSelection = {},
+                onSetTemporaryEnabled = {},
+                onSetTemporaryIp = {},
+                onSetMessageContent = {},
+                onPickImage = {},
+                onTakePhoto = {},
+                onRemoveAttachment = {},
+                onSendBroadcast = {},
+                onCancelBroadcast = {},
+                onSetResultScope = {},
+                onSaveSettings = { _, _, _ -> null },
+                onRefreshNetwork = {},
+            )
+        }
+    }
+}
+
+@Preview(name = "平板寬螢幕 - 雙欄", showBackground = true, widthDp = 1000, heightDp = 700)
+@Composable
+private fun BroadcastScreenTabletPreview() {
+    ClassroomBroadcastTheme(darkTheme = false) {
+        Surface(color = MaterialTheme.colorScheme.background) {
+            BroadcastScreen(
+                uiState = previewBroadcastUiState(isLanConnected = true),
+                onToggleRoom = {},
+                onSelectAll = {},
+                onSelectNone = {},
+                onInvertSelection = {},
+                onSetTemporaryEnabled = {},
+                onSetTemporaryIp = {},
+                onSetMessageContent = {},
+                onPickImage = {},
+                onTakePhoto = {},
+                onRemoveAttachment = {},
+                onSendBroadcast = {},
+                onCancelBroadcast = {},
+                onSetResultScope = {},
+                onSaveSettings = { _, _, _ -> null },
+                onRefreshNetwork = {},
+            )
         }
     }
 }
