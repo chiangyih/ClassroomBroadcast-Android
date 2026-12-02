@@ -1,5 +1,6 @@
 package tw.edu.hhvs.classroombroadcast.sender
 
+import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
@@ -18,6 +19,7 @@ import tw.edu.hhvs.classroombroadcast.sender.ui.SenderApp
 import tw.edu.hhvs.classroombroadcast.sender.ui.SenderViewModel
 import tw.edu.hhvs.classroombroadcast.sender.ui.theme.ClassroomBroadcastTheme
 import java.io.File
+import java.io.IOException
 import java.util.UUID
 
 class MainActivity : ComponentActivity() {
@@ -73,20 +75,34 @@ class MainActivity : ComponentActivity() {
                 SenderApp(
                     viewModel = viewModel,
                     onPickImage = {
-                        pickImageLauncher.launch(
-                            PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly),
-                        )
+                        try {
+                            pickImageLauncher.launch(
+                                PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly),
+                            )
+                        } catch (_: ActivityNotFoundException) {
+                            viewModel.notifyActionUnavailable(
+                                "無法選擇圖片",
+                                "此裝置找不到可用的系統相簿或圖片選擇器。",
+                            )
+                        }
                     },
                     onTakePhoto = ::launchCameraCapture,
                     onPickImportFile = {
-                        importFileLauncher.launch(
-                            arrayOf(
-                                "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-                                "application/json",
-                                "application/octet-stream",
-                                "*/*",
-                            ),
-                        )
+                        try {
+                            importFileLauncher.launch(
+                                arrayOf(
+                                    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                                    "application/json",
+                                    "application/octet-stream",
+                                    "*/*",
+                                ),
+                            )
+                        } catch (_: ActivityNotFoundException) {
+                            viewModel.notifyActionUnavailable(
+                                "無法選擇檔案",
+                                "此裝置找不到可用的系統檔案選擇器。",
+                            )
+                        }
                     },
                 )
             }
@@ -110,11 +126,43 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun launchCameraCapture() {
-        val dir = File(cacheDir, CAMERA_CACHE_DIR).apply { mkdirs() }
-        val file = File(dir, "$CAMERA_FILE_PREFIX${UUID.randomUUID().toString().replace("-", "").take(8)}$CAMERA_FILE_SUFFIX")
-        val uri = FileProvider.getUriForFile(this, "${BuildConfig.APPLICATION_ID}.fileprovider", file)
-        pendingCameraUri = uri
-        takePhotoLauncher.launch(uri)
+        var tempFile: File? = null
+        try {
+            val dir = File(cacheDir, CAMERA_CACHE_DIR).apply { mkdirs() }
+            val file = File(dir, "$CAMERA_FILE_PREFIX${UUID.randomUUID().toString().replace("-", "").take(8)}$CAMERA_FILE_SUFFIX")
+            tempFile = file
+            val uri = FileProvider.getUriForFile(this, "${BuildConfig.APPLICATION_ID}.fileprovider", file)
+            pendingCameraUri = uri
+            takePhotoLauncher.launch(uri)
+        } catch (_: ActivityNotFoundException) {
+            pendingCameraUri = null
+            tempFile?.delete()
+            viewModel.notifyActionUnavailable(
+                "無法開啟相機",
+                "此裝置找不到可用的相機應用程式，請改用「選擇附圖」。",
+            )
+        } catch (_: IllegalArgumentException) {
+            pendingCameraUri = null
+            tempFile?.delete()
+            viewModel.notifyActionUnavailable(
+                "無法開啟相機",
+                "建立拍照暫存檔失敗，請稍後再試或改用「選擇附圖」。",
+            )
+        } catch (_: SecurityException) {
+            pendingCameraUri = null
+            tempFile?.delete()
+            viewModel.notifyActionUnavailable(
+                "無法開啟相機",
+                "建立拍照暫存檔失敗，請稍後再試或改用「選擇附圖」。",
+            )
+        } catch (_: IOException) {
+            pendingCameraUri = null
+            tempFile?.delete()
+            viewModel.notifyActionUnavailable(
+                "無法開啟相機",
+                "建立拍照暫存檔失敗，請稍後再試或改用「選擇附圖」。",
+            )
+        }
     }
 
     private fun cleanupCameraCache(freshLaunch: Boolean, activePendingUri: Uri?) {

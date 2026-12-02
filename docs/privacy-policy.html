@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>隱私權政策｜教室即時廣播發送端 Classroom Broadcast Sender</title>
+  <style>
+    :root {
+      color-scheme: light dark;
+      --bg: #f6f8f7;
+      --card: #ffffff;
+      --text: #181d1a;
+      --muted: #424e47;
+      --accent: #1f6e43;
+      --border: #d5e0da;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #121614;
+        --card: #1a201d;
+        --text: #e3eae5;
+        --muted: #bac8bf;
+        --accent: #88d49e;
+        --border: #2c3831;
+      }
+    }
+    body {
+      margin: 0;
+      padding: 24px 16px 48px;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans TC", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.7;
+    }
+    main {
+      max-width: 820px;
+      margin: 0 auto;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 28px 24px;
+      box-sizing: border-box;
+    }
+    h1, h2 {
+      color: var(--accent);
+      margin-top: 0;
+    }
+    h2 {
+      margin-top: 28px;
+      font-size: 1.2rem;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 6px;
+    }
+    .meta {
+      color: var(--muted);
+      font-size: 0.95rem;
+      margin-bottom: 20px;
+    }
+    ul {
+      padding-left: 20px;
+    }
+    code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 0.92em;
+    }
+    .note {
+      padding: 12px 16px;
+      border-left: 4px solid var(--accent);
+      background: rgba(31, 110, 67, 0.08);
+      border-radius: 6px;
+      margin: 16px 0;
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>隱私權政策（Privacy Policy）</h1>
+    <p class="meta">
+      應用程式名稱：<strong>教室即時廣播發送端（Classroom Broadcast Sender）</strong><br />
+      套件識別碼：<code>tw.edu.hhvs.classroombroadcast.sender</code><br />
+      最後更新日期：2026-12-02
+    </p>
+
+    <div class="note">
+      本應用程式由國立新化高工資訊科相關教學管理用途開發，<strong>不收集、不追蹤、不出售，亦不會將任何個人或裝置資料傳送至開發者伺服器或任何第三方。</strong>
+    </div>
+
+    <h2>一、我們收集哪些資料？</h2>
+    <p><strong>我們不會收集任何個人識別資料、使用行為分析、裝置識別碼（AAID）或廣告資訊。</strong>本應用程式未內嵌任何第三方廣告 SDK 或遠端分析／遙測服務。</p>
+
+    <h2>二、裝置端資料儲存與備份保護</h2>
+    <ul>
+      <li><strong>教室清單與設定</strong>：使用者自行匯入（Excel <code>.xlsx</code> 或 <code>classrooms.json</code>）或手動新增之教室名稱、編號與區域網路 IP 位址，以及重送次數、逾時設定，僅儲存於本機應用程式私有空間（<code>filesDir</code> 與 <code>SharedPreferences</code>）。</li>
+      <li><strong>禁止自動雲端備份</strong>：本應用程式於 Android 系統設定停用自動備份（<code>android:allowBackup="false"</code>），並明確排除 <code>classrooms.json</code> 與備份檔進入雲端備份或裝置轉移。</li>
+    </ul>
+
+    <h2>三、權限與功能存取說明</h2>
+    <ul>
+      <li><strong>網路存取（<code>INTERNET</code>、<code>ACCESS_NETWORK_STATE</code>）</strong>：僅用於在學校／機構授權的區域網路（Wi-Fi／區網）內，以 UDP / TCP 55000 協定直接向使用者指定之教室接收端電腦傳送文字或附圖通知，並偵測目前是否處於區域網路環境。</li>
+      <li><strong>相簿、檔案選擇與相機（系統選擇器／Intent）</strong>：僅在使用者主動點選「選擇附圖」、「拍照」或「匯入 .xlsx / JSON」時，透過 Android 系統相片選擇器（Photo Picker）、系統檔案選擇器（SAF）或系統相機取得單次授權存取所選檔案或拍攝之照片。拍攝產生的暫存影像僅用於壓縮傳送並會自動清理，不會上傳至任何外部伺服器。</li>
+    </ul>
+
+    <h2>四、資料分享與第三方傳輸</h2>
+    <p>本應用程式不會與任何第三方共享、出租或揭露使用者資料。使用者輸入的通知文字與附圖僅會直接傳送至使用者自行勾選或輸入的區域網路目標位址。</p>
+
+    <h2>五、兒童隱私</h2>
+    <p>本應用程式專供教師與行政人員於校內發送教室廣播通知使用，並非針對 13 歲以下兒童設計，亦不會刻意收集兒童資料。</p>
+
+    <h2>六、聯絡方式（Contact）</h2>
+    <p>若對本隱私權政策或應用程式運作有任何疑問，請聯繫開發維護人員：<br />
+      電子郵件：<code>&lt;請替換為開發者公開聯絡信箱，例如 your-email@example.com&gt;</code>
+    </p>
+
+    <hr style="border:none;border-top:1px solid var(--border);margin:32px 0;" />
+
+    <h2>English Summary</h2>
+    <p><strong>Classroom Broadcast Sender</strong> (<code>tw.edu.hhvs.classroombroadcast.sender</code>) is a local-network notification sender for teachers and school administrators.</p>
+    <ul>
+      <li><strong>No Data Collection or Tracking:</strong> The app contains no ads, no analytics, and no remote telemetry. No personal or usage data is collected or transmitted to the developer or any third party.</li>
+      <li><strong>Local Storage Only:</strong> Imported classroom lists (<code>.xlsx</code> / <code>classrooms.json</code>) and preferences are stored strictly locally on the device with Android Auto Backup disabled (<code>allowBackup="false"</code>) and backup exclusion rules enabled.</li>
+      <li><strong>Network &amp; Media Access:</strong> <code>INTERNET</code> and <code>ACCESS_NETWORK_STATE</code> are used exclusively to send text/image broadcasts over the local network (UDP/TCP port 55000) to user-configured receiver PCs. Photos, camera captures, and files are accessed solely upon explicit user action via Android system pickers/intents.</li>
+      <li><strong>Contact:</strong> <code>&lt;replace-with-developer-contact-email&gt;</code></li>
+    </ul>
+  </main>
+</body>
+</html>

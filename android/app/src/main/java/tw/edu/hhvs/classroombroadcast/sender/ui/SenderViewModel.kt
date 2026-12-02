@@ -703,6 +703,10 @@ class SenderViewModel(application: Application) : AndroidViewModel(application) 
         _uiState.update { it.copy(alertDialog = null) }
     }
 
+    fun notifyActionUnavailable(title: String, message: String) {
+        showAlert(title, message)
+    }
+
     fun consumeSnackbar() {
         _uiState.update { it.copy(snackbarMessage = null) }
     }
