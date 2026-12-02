@@ -64,12 +64,12 @@
 
 詳細操作教學與表單填答對照請參閱 [docs/google_play_release_checklist.md](docs/google_play_release_checklist.md) 與 [docs/phase1_release_and_maintenance.md](docs/phase1_release_and_maintenance.md)：
 
-1. **替換隱私權政策公開聯絡信箱並部署 GitHub Pages**：
-   - 打開 [docs/privacy-policy.html](docs/privacy-policy.html)，將 `&lt;請替換為開發者公開聯絡信箱...&gt;` 與 `&lt;replace-with-developer-contact-email&gt;` 替換為開發者實際聯絡信箱。
-   - 因本儲存庫目前為私人（Private）儲存庫，請將該 HTML 複製為 `index.html` 發佈至一個公開 GitHub Pages 儲存庫（或學校公開網頁），並先以無痕視窗確認網址可公開存取。
-2. **Play Console 建立應用程式與上傳資料**：
-   - 上傳 `android/app/build/outputs/bundle/release/app-release.aab` 至「封閉測試（Closed Testing）」軌道。
-   - 填入隱私權政策網址、商店素材（[icon_512x512.png](docs/play-store/icon_512x512.png)、[feature_graphic_1024x500.png](docs/play-store/feature_graphic_1024x500.png) 及 `docs/play-store/screenshots/*.png`）、App Content 與 Data Safety 表單（參考 `docs/google_play_release_checklist.md` 第三節）。
+1. **部署隱私權政策至公開 GitHub Pages**：
+   - [docs/privacy-policy.html](docs/privacy-policy.html) 已填入公開聯絡信箱 `dev.tseng@gmail.com`，可直接複製為 `index.html`。
+   - 因本儲存庫目前為私人（Private）儲存庫，請將該 `index.html` 發佈至一個公開 GitHub Pages 儲存庫（或學校公開網頁），並先以無痕視窗確認網址可公開存取。
+2. **Play Console（`dev.tseng@gmail.com`）建立應用程式與上傳資料**：
+   - 登入 Google Play Console 帳戶 `dev.tseng@gmail.com`，上傳 `android/app/build/outputs/bundle/release/app-release.aab` 至「封閉測試（Closed Testing）」軌道。
+   - 填入隱私權政策網址、商店聯絡信箱 `dev.tseng@gmail.com`、商店素材（[icon_512x512.png](docs/play-store/icon_512x512.png)、[feature_graphic_1024x500.png](docs/play-store/feature_graphic_1024x500.png) 及 `docs/play-store/screenshots/*.png`）、App Content 與 Data Safety 表單（參考 `docs/google_play_release_checklist.md` 第三節）。
 3. **完成個人開發者帳號強制門檻**：
    - 邀請至少 12 位以上測試人員加入封閉測試並連續維持加入狀態 14 天，期間建議與教室 Windows `BroadcastReceiver.exe` 在校內 Wi-Fi／跨 VLAN 環境完成實機互通測試，滿 14 天後申請正式版（Production）發佈。
 4. **資料安全提醒**：

@@ -1,15 +1,15 @@
 # Google Play 上架檢核清單（個人開發者帳號）
 
-本文件針對 **個人開發者帳號** 搭配 **GitHub Pages 隱私權政策**，整理 `ClassroomBroadcast-Android`（`tw.edu.hhvs.classroombroadcast.sender`）上架 Google Play 的完整流程與可直接複製填寫的資料。
+本文件針對 **個人開發者帳號（`dev.tseng@gmail.com`）** 搭配 **GitHub Pages 隱私權政策**，整理 `ClassroomBroadcast-Android`（`tw.edu.hhvs.classroombroadcast.sender`）上架 Google Play 的完整流程與可直接複製填寫的資料。
 
 ---
 
 ## 一、隱私權政策部署（GitHub Pages 注意事項）
 
-本專案提供了靜態響應式雙語網頁 [docs/privacy-policy.html](privacy-policy.html)。
+本專案提供了靜態響應式雙語網頁 [docs/privacy-policy.html](privacy-policy.html)（已填入開發者公開聯絡信箱 `dev.tseng@gmail.com`）。
 
 > [!IMPORTANT]
-> 1. 上架前請務必打開 [docs/privacy-policy.html](privacy-policy.html)，將 `&lt;請替換為開發者公開聯絡信箱...&gt;` 與 `&lt;replace-with-developer-contact-email&gt;` 改為您真實可收信的聯絡信箱（Google Play 審核會檢查信箱有效性）。
+> 1. [docs/privacy-policy.html](privacy-policy.html) 已預設填入聯絡信箱 `dev.tseng@gmail.com`，可直接複製為 `index.html` 部署。
 > 2. 由於 `chiangyih/ClassroomBroadcast-Android` 目前是**私人儲存庫（Private Repo）**，GitHub 免費方案無法對私人儲存庫啟用公開 GitHub Pages。
 >    - **建議作法**：另外建立一個極簡的**公開**儲存庫（例如 `chiangyih/classroom-broadcast-privacy` 或 `chiangyih.github.io`），僅放入該 `index.html`（從 `docs/privacy-policy.html` 複製）並開啟 **Settings → Pages → Deploy from a branch**，即可取得永久公開網址（如 `https://chiangyih.github.io/classroom-broadcast-privacy/`），供 Google Play 無需登入直接抓取。
 
@@ -89,6 +89,7 @@ Reviewers can test all UI flows offline without a real school server:
 | 素材項目 | 規格要求 | 目前狀態與產出檔案 |
 | --- | --- | --- |
 | **應用程式名稱** | 最多 30 字元 | 建議：`教室即時廣播發送端`（10 字） |
+| **商店聯絡電子郵件** | 公開顯示於 Play 商店頁面 | `dev.tseng@gmail.com` |
 | **簡短說明** | 最多 80 字元 | 建議：`從手機或平板即時發送文字與附圖通知至教室電腦，支援離線設定與彈性教室清單管理。`（41 字） |
 | **完整說明** | 最多 4,000 字元 | 可參考 [README.md](../README.md) 說明純文字／附圖廣播、`.xlsx`/`classrooms.json` 匯入、隱藏教室 IP 與校內區網安全提醒。 |
 | **高解析應用程式圖示** | `512 × 512` PNG（32-bit，滿版不透明正方形，≤ 1 MB） | **已完成**：[icon_512x512.png](play-store/icon_512x512.png)（`512×512`，32-bit RGBA 滿版不透明，`114,086` bytes） |
